@@ -1,0 +1,264 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\BankSoal;
+use App\Models\ButirSoal;
+use App\Models\JadwalUjian;
+use App\Models\JawabanPeserta;
+use App\Models\JenisUjian;
+use App\Models\Kejuruan;
+use App\Models\Kelas;
+use App\Models\Level;
+use App\Models\MataPelajaran;
+use App\Models\Pengguna;
+use App\Models\SesiUjian;
+use App\Models\UjianPeserta;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class MonitoringPesertaTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Pengguna $admin;
+
+    private Pengguna $guru;
+
+    private Pengguna $siswa;
+
+    private BankSoal $bankSoal;
+
+    private JadwalUjian $jadwal;
+
+    private ButirSoal $butirSoal;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        $this->admin = $this->createPengguna('admin', 'admin-monitoring');
+        $this->guru = $this->createPengguna('guru', 'guru-monitoring');
+        $level = Level::query()->create(['kode' => 'XI-MON', 'nama' => 'Kelas XI']);
+        $kejuruan = Kejuruan::query()->create(['kode' => 'TKJ-MON', 'nama' => 'Teknik Komputer']);
+        $kelas = Kelas::query()->create([
+            'kode' => 'XI-TKJ-MON',
+            'nama' => 'XI TKJ 1',
+            'level_id' => $level->id,
+            'kejuruan_id' => $kejuruan->id,
+        ]);
+        $sesi = SesiUjian::query()->create([
+            'kode_sesi' => 'SESI-MON',
+            'nama_sesi' => 'Sesi Pagi',
+            'status_aktif' => true,
+        ]);
+        $this->siswa = Pengguna::query()->create([
+            'peran' => 'siswa',
+            'nama' => 'Siswa Monitoring',
+            'username' => 'siswa-monitoring',
+            'password' => 'password',
+            'no_peserta' => 'NIS-MON-001',
+            'kelas_id' => $kelas->id,
+            'sesi_id' => $sesi->id,
+        ]);
+        $mapel = MataPelajaran::query()->create([
+            'kode_mapel' => 'MTK-MON',
+            'nama_mapel' => 'Matematika',
+        ]);
+        $this->bankSoal = BankSoal::query()->create([
+            'kode_bank' => 'BANK-MON',
+            'mapel_id' => $mapel->id,
+            'guru_id' => $this->guru->id,
+            'status_aktif' => true,
+        ]);
+        $this->bankSoal->kelas()->attach($kelas);
+        $this->butirSoal = ButirSoal::query()->create([
+            'bank_soal_id' => $this->bankSoal->id,
+            'tipe_soal' => 'PG',
+            'pertanyaan_html' => '<p>Berapa 2 + 2?</p>',
+            'opsi_json' => ['A' => '3', 'B' => '4'],
+            'kunci_jawaban_json' => ['B'],
+        ]);
+        $jenis = JenisUjian::query()->create([
+            'kode' => 'PTS-MON',
+            'nama' => 'PTS',
+            'status_aktif' => true,
+        ]);
+        $this->jadwal = JadwalUjian::query()->create([
+            'bank_soal_id' => $this->bankSoal->id,
+            'jenis_ujian_id' => $jenis->id,
+            'sesi_id' => $sesi->id,
+            'waktu_mulai' => now()->subHour(),
+            'waktu_selesai' => now()->addHour(),
+            'minimal_selesai_menit' => 0,
+            'kkm' => 75,
+            'status_aktif' => true,
+        ]);
+    }
+
+    public function test_monitoring_lists_started_sessions_with_progress_and_locked_action(): void
+    {
+        $active = $this->createParticipant([
+            'mulai_pada' => now()->subMinutes(10),
+            'status' => 'Terkunci',
+            'jumlah_pelanggaran' => 2,
+            'heartbeat_terakhir' => now()->subMinute(),
+        ]);
+        JawabanPeserta::query()->create([
+            'ujian_peserta_id' => $active->id,
+            'butir_soal_id' => $this->butirSoal->id,
+            'jawaban_json' => ['pilihan' => 'B'],
+            'is_benar' => true,
+        ]);
+        $belumMulai = $this->createPengguna('siswa', 'siswa-monitoring-belum-mulai');
+        UjianPeserta::query()->create([
+            'jadwal_id' => $this->jadwal->id,
+            'siswa_id' => $belumMulai->id,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get(route('portal.monitoring.index'))
+            ->assertOk()
+            ->assertSee('Monitoring Peserta')
+            ->assertSee('NIS-MON-001')
+            ->assertSee('Matematika')
+            ->assertSee('1/1 soal')
+            ->assertSee('Terkunci')
+            ->assertSee('Buka Kunci')
+            ->assertDontSee($belumMulai->nama);
+    }
+
+    public function test_proctor_can_unlock_session_without_resetting_answers_or_progress(): void
+    {
+        $participant = $this->createParticipant([
+            'mulai_pada' => now()->subMinutes(12),
+            'status' => 'Terkunci',
+            'jumlah_pelanggaran' => 3,
+        ]);
+        $this->createAnswer($participant);
+        $startedAt = $participant->mulai_pada;
+
+        $this->actingAs($this->admin)
+            ->post(route('portal.monitoring.unlock', $participant))
+            ->assertRedirect(route('portal.monitoring.index'))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('ujian_peserta', [
+            'id' => $participant->id,
+            'status' => 'Mengerjakan',
+            'jumlah_pelanggaran' => 3,
+            'mulai_pada' => $startedAt->toDateTimeString(),
+        ]);
+        $this->assertDatabaseHas('jawaban_peserta', ['ujian_peserta_id' => $participant->id]);
+        $this->assertDatabaseHas('log_aktivitas', [
+            'aktor' => $this->admin->nama,
+            'aksi' => 'Membuka kunci sesi ujian '.$this->siswa->nama,
+            'tipe' => 'success',
+        ]);
+    }
+
+    public function test_reset_clears_answers_results_and_timestamps_but_keeps_participant_assignment(): void
+    {
+        $participant = $this->createParticipant([
+            'mulai_pada' => now()->subHour(),
+            'selesai_pada' => now()->subMinutes(5),
+            'komposisi_nilai_json' => ['PG' => ['weight' => 100]],
+            'status' => 'Selesai',
+            'jumlah_pelanggaran' => 4,
+            'jumlah_benar' => 1,
+            'nilai_otomatis' => 80,
+            'nilai_esai' => 75,
+            'nilai_akhir' => 77.5,
+            'heartbeat_terakhir' => now()->subMinutes(5),
+        ]);
+        $this->createAnswer($participant);
+
+        $this->actingAs($this->admin)
+            ->post(route('portal.monitoring.reset', $participant))
+            ->assertRedirect(route('portal.monitoring.index'))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('ujian_peserta', [
+            'id' => $participant->id,
+            'jadwal_id' => $this->jadwal->id,
+            'siswa_id' => $this->siswa->id,
+            'mulai_pada' => null,
+            'selesai_pada' => null,
+            'komposisi_nilai_json' => null,
+            'status' => 'Mengerjakan',
+            'jumlah_pelanggaran' => 0,
+            'jumlah_benar' => 0,
+            'jumlah_salah' => 0,
+            'nilai_otomatis' => null,
+            'nilai_esai' => null,
+            'nilai_akhir' => null,
+            'heartbeat_terakhir' => null,
+        ]);
+        $this->assertDatabaseMissing('jawaban_peserta', ['ujian_peserta_id' => $participant->id]);
+        $this->assertDatabaseHas('log_aktivitas', [
+            'aktor' => $this->admin->nama,
+            'aksi' => 'Mereset sesi ujian '.$this->siswa->nama.' beserta jawaban tersimpan',
+            'tipe' => 'warning',
+        ]);
+    }
+
+    public function test_invalid_unlock_and_reset_are_rejected_without_changing_session(): void
+    {
+        $participant = $this->createParticipant();
+        $this->actingAs($this->admin);
+
+        $this->post(route('portal.monitoring.unlock', $participant))
+            ->assertSessionHasErrors('sesi');
+        $this->post(route('portal.monitoring.reset', $participant))
+            ->assertSessionHasErrors('sesi');
+
+        $this->assertDatabaseHas('ujian_peserta', [
+            'id' => $participant->id,
+            'status' => 'Mengerjakan',
+            'mulai_pada' => null,
+        ]);
+    }
+
+    public function test_monitoring_and_session_actions_are_limited_to_admins(): void
+    {
+        $participant = $this->createParticipant(['mulai_pada' => now(), 'status' => 'Terkunci']);
+
+        $this->actingAs($this->guru)
+            ->get(route('portal.monitoring.index'))
+            ->assertForbidden();
+
+        $this->post(route('portal.monitoring.unlock', $participant))
+            ->assertForbidden();
+    }
+
+    private function createParticipant(array $overrides = []): UjianPeserta
+    {
+        return UjianPeserta::query()->create(array_replace([
+            'jadwal_id' => $this->jadwal->id,
+            'siswa_id' => $this->siswa->id,
+        ], $overrides));
+    }
+
+    private function createAnswer(UjianPeserta $participant): JawabanPeserta
+    {
+        return JawabanPeserta::query()->create([
+            'ujian_peserta_id' => $participant->id,
+            'butir_soal_id' => $this->butirSoal->id,
+            'jawaban_json' => ['pilihan' => 'B'],
+            'is_benar' => true,
+            'is_ragu' => false,
+        ]);
+    }
+
+    private function createPengguna(string $peran, string $username): Pengguna
+    {
+        return Pengguna::query()->create([
+            'peran' => $peran,
+            'nama' => ucfirst($peran).' '.str_replace('-', ' ', $username),
+            'username' => $username,
+            'password' => 'password',
+            'level_akses' => $peran === 'admin' ? 'Admin' : ($peran === 'guru' ? 'Guru' : null),
+        ]);
+    }
+}

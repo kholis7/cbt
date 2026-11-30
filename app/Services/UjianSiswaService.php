@@ -1,0 +1,275 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\ButirSoal;
+use App\Models\JadwalUjian;
+use App\Models\UjianPeserta;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
+
+class UjianSiswaService
+{
+    private const QUESTION_TYPES = [
+        'PG',
+        'PG_KOMPLEKS',
+        'BENAR_SALAH',
+        'MENJODOHKAN',
+        'ISIAN_SINGKAT',
+        'ESAI',
+    ];
+
+    public function selectQuestions(JadwalUjian $schedule, int $participantId): Collection
+    {
+        $bank = $schedule->bankSoal()->firstOrFail();
+        $availableByType = $bank->butirSoal()->where('is_draft', false)->orderBy('id')->get()->groupBy('tipe_soal');
+        $composition = $bank->komposisi_json;
+        $selected = collect();
+
+        if (! is_array($composition) || $composition === []) {
+            foreach ($availableByType as $questions) {
+                $selected = $selected->concat($questions);
+            }
+        } else {
+            foreach (self::QUESTION_TYPES as $type) {
+                $shown = (int) ($composition[$type]['shown'] ?? 0);
+                if ($shown === 0) {
+                    continue;
+                }
+
+                $questions = $availableByType->get($type, collect());
+                if ($questions->count() < $shown) {
+                    throw ValidationException::withMessages([
+                        'jadwal' => "Bank soal belum memiliki {$shown} butir {$type} yang dikonfigurasi untuk ditampilkan.",
+                    ]);
+                }
+
+                $selected = $selected->concat(
+                    $this->orderedForAttempt($questions, $participantId, $schedule->acak_soal)->take($shown)
+                );
+            }
+        }
+
+        if ($selected->isEmpty()) {
+            throw ValidationException::withMessages([
+                'jadwal' => 'Bank soal belum memiliki butir soal yang dikonfigurasi untuk ditampilkan.',
+            ]);
+        }
+
+        $mediaNames = $selected->flatMap(fn (ButirSoal $question) => array_merge(
+            $question->media_json['soal'] ?? [],
+            $question->media_json['opsi'] ?? [],
+        ))->unique();
+        foreach ($mediaNames as $name) {
+            if (! (BankSoalMedia::resolve($bank->id, $name)['url'] ?? null)) {
+                throw ValidationException::withMessages(['jadwal' => 'Media soal belum lengkap. Hubungi proktor sebelum memulai ujian.']);
+            }
+        }
+
+        return $this->orderedForAttempt($selected, $participantId, $schedule->acak_soal)->values();
+    }
+
+    public function questionsForAttempt(UjianPeserta $participant): Collection
+    {
+        $ids = $participant->soal_terpilih_json;
+        if (! is_array($ids) || $ids === []) {
+            throw ValidationException::withMessages([
+                'ujian' => 'Daftar soal sesi ini tidak tersedia. Hubungi Proktor sebelum melanjutkan.',
+            ]);
+        }
+
+        $questions = ButirSoal::query()
+            ->whereIn('id', $ids)
+            ->get()
+            ->keyBy('id');
+
+        if ($questions->count() !== count($ids)) {
+            throw ValidationException::withMessages([
+                'ujian' => 'Bank soal berubah setelah ujian dimulai. Hubungi Proktor untuk bantuan.',
+            ]);
+        }
+
+        return collect($ids)->map(fn (int $id) => $questions->get($id));
+    }
+
+    public function publicQuestion(ButirSoal $question, JadwalUjian $schedule, int $participantId): array
+    {
+        $options = data_get($question->opsi_json, 'options', []);
+        $publicOptions = collect($options)->values()->map(function (array $option, int $index) use ($question) {
+            return [
+                'index' => $index,
+                'teks' => $option['teks'] ?? '',
+                'gambar_url' => $this->publicUrl($option['gambar_path'] ?? null),
+                'media' => BankSoalMedia::resolve($question->bank_soal_id, $question->media_json['opsi'][$index] ?? null),
+            ];
+        });
+
+        if ($schedule->acak_opsi && in_array($question->tipe_soal, ['PG', 'PG_KOMPLEKS'], true)) {
+            $publicOptions = $publicOptions
+                ->sortBy(fn (array $option) => hash('sha256', $participantId.':'.$question->id.':'.$option['index']))
+                ->values();
+        }
+
+        $data = [
+            'id' => $question->id,
+            'tipe_soal' => $question->tipe_soal,
+            'pertanyaan_html' => $question->pertanyaan_html,
+            'gambar_url' => $this->publicUrl($question->gambar_soal_path),
+            'media' => array_map(
+                fn ($name) => BankSoalMedia::resolve($question->bank_soal_id, $name),
+                $question->media_json['soal'] ?? [],
+            ),
+            'bobot_poin' => $question->bobot_poin,
+        ];
+
+        if (in_array($question->tipe_soal, ['PG', 'PG_KOMPLEKS'], true)) {
+            $data['opsi'] = $publicOptions->all();
+        } elseif ($question->tipe_soal === 'BENAR_SALAH') {
+            $data['pernyataan'] = array_map(
+                fn ($statement) => ['teks' => is_array($statement) ? ($statement['teks'] ?? '') : (string) $statement],
+                data_get($question->opsi_json, 'statements', []),
+            );
+        } elseif ($question->tipe_soal === 'MENJODOHKAN') {
+            $data['kiri'] = data_get($question->opsi_json, 'kiri', []);
+            $data['kanan'] = $this->orderedPairs(data_get($question->opsi_json, 'kanan', []), $schedule, $question, $participantId);
+        }
+
+        return $data;
+    }
+
+    public function normalizeAnswer(ButirSoal $question, mixed $answer): mixed
+    {
+        if ($answer === null || $answer === '') {
+            return null;
+        }
+
+        if (in_array($question->tipe_soal, ['PG', 'PG_KOMPLEKS'], true)) {
+            $options = data_get($question->opsi_json, 'options', []);
+            if ($question->tipe_soal === 'PG') {
+                if (! $this->isInteger($answer) || (int) $answer < 0 || (int) $answer >= count($options)) {
+                    $this->invalidAnswer();
+                }
+
+                return (int) $answer;
+            }
+
+            if (! is_array($answer)) {
+                $this->invalidAnswer();
+            }
+            $selected = [];
+            foreach ($answer as $value) {
+                if (! $this->isInteger($value) || (int) $value < 0 || (int) $value >= count($options)) {
+                    $this->invalidAnswer();
+                }
+                $selected[] = (int) $value;
+            }
+            if (count($selected) !== count(array_unique($selected))) {
+                $this->invalidAnswer();
+            }
+
+            sort($selected);
+
+            return $selected ?: null;
+        }
+
+        if ($question->tipe_soal === 'BENAR_SALAH') {
+            $statements = data_get($question->opsi_json, 'statements', []);
+            if (! is_array($answer) || count($answer) > count($statements)) {
+                $this->invalidAnswer();
+            }
+            $normalized = array_fill(0, count($statements), null);
+            foreach ($answer as $index => $value) {
+                if (! $this->isInteger($index) || ! array_key_exists((int) $index, $statements)) {
+                    $this->invalidAnswer();
+                }
+                if ($value === null || $value === '') {
+                    continue;
+                }
+                if (! in_array($value, [true, false, 1, 0, '1', '0'], true)) {
+                    $this->invalidAnswer();
+                }
+                $normalized[(int) $index] = in_array($value, [true, 1, '1'], true);
+            }
+
+            return count(array_filter($normalized, fn ($value) => $value !== null)) > 0 ? $normalized : null;
+        }
+
+        if ($question->tipe_soal === 'MENJODOHKAN') {
+            $left = data_get($question->opsi_json, 'kiri', []);
+            $right = data_get($question->opsi_json, 'kanan', []);
+            if (! is_array($answer) || count($answer) > count($left)) {
+                $this->invalidAnswer();
+            }
+            $normalized = array_fill(0, count($left), null);
+            foreach ($answer as $index => $value) {
+                if (! $this->isInteger($index) || ! array_key_exists((int) $index, $left)) {
+                    $this->invalidAnswer();
+                }
+                if ($value === null || $value === '') {
+                    continue;
+                }
+                if (! $this->isInteger($value) || (int) $value < 0 || (int) $value >= count($right)) {
+                    $this->invalidAnswer();
+                }
+                $normalized[(int) $index] = (int) $value;
+            }
+
+            return count(array_filter($normalized, fn ($value) => $value !== null)) > 0 ? $normalized : null;
+        }
+
+        if (in_array($question->tipe_soal, ['ISIAN_SINGKAT', 'ESAI'], true)) {
+            $max = $question->tipe_soal === 'ESAI' ? 10000 : 2000;
+            if (! is_string($answer) || mb_strlen($answer) > $max) {
+                $this->invalidAnswer();
+            }
+
+            return trim($answer) === '' ? null : $answer;
+        }
+
+        $this->invalidAnswer();
+    }
+
+    private function orderedForAttempt(Collection $questions, int $participantId, bool $randomize): Collection
+    {
+        if (! $randomize) {
+            return $questions->sortBy('id')->values();
+        }
+
+        return $questions
+            ->sortBy(fn (ButirSoal $question) => hash('sha256', $participantId.':'.$question->id))
+            ->values();
+    }
+
+    private function orderedPairs(array $values, JadwalUjian $schedule, ButirSoal $question, int $participantId): array
+    {
+        $pairs = collect($values)->values()->map(fn ($value, $index) => [
+            'index' => $index,
+            'teks' => $value,
+        ]);
+
+        if ($schedule->acak_opsi) {
+            $pairs = $pairs
+                ->sortBy(fn (array $pair) => hash('sha256', $participantId.':'.$question->id.':'.$pair['index']))
+                ->values();
+        }
+
+        return $pairs->all();
+    }
+
+    private function publicUrl(?string $path): ?string
+    {
+        return $path ? asset('storage/'.$path) : null;
+    }
+
+    private function isInteger(mixed $value): bool
+    {
+        return filter_var($value, FILTER_VALIDATE_INT) !== false;
+    }
+
+    private function invalidAnswer(): never
+    {
+        throw ValidationException::withMessages([
+            'jawaban' => 'Format jawaban tidak sesuai dengan tipe soal.',
+        ]);
+    }
+}

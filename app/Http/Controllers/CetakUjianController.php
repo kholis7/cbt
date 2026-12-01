@@ -34,12 +34,21 @@ class CetakUjianController extends Controller
                 'sesi',
                 'pengawas',
                 'peserta' => fn ($participants) => $this->applyParticipantFilters($participants, $filters)
-                    ->with(['siswa.kelas', 'siswa.kejuruan', 'siswa.ruangan']),
+                    ->with(['siswa.kelas', 'siswa.ruangan']),
             ])
             ->orderByDesc('waktu_mulai')
             ->get() : collect();
 
-        return view('cetak.daftar-hadir', array_merge($this->viewData($filters), compact('schedules', 'applied')));
+        $sheets = $schedules->flatMap(fn (JadwalUjian $schedule) => $schedule->peserta
+            ->groupBy(['siswa.ruangan_id', 'siswa.kelas_id'])
+            ->flatMap(fn ($classes) => $classes->values()->map(fn ($participants) => [
+                'schedule' => $schedule,
+                'participants' => $participants,
+                'roomName' => $participants->first()->siswa->ruangan?->nama_ruang,
+                'className' => $participants->first()->siswa->kelas?->nama,
+            ])));
+
+        return view('cetak.daftar-hadir', $this->viewData($filters) + compact('sheets', 'applied'));
     }
 
     public function minutes(Request $request): View

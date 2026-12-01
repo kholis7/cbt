@@ -149,25 +149,50 @@ class CetakUjianTest extends TestCase
             ->assertDontSee('( ........................................ )');
     }
 
-    public function test_attendance_without_filters_shows_all_exam_schedules(): void
+    public function test_attendance_all_filters_groups_registered_students_by_schedule_room_and_class(): void
     {
-        $student = $this->createStudent('siswa-semua-jadwal', $this->room);
-        $this->createAttempt($student, true);
-        $otherSchedule = $this->schedule->replicate();
-        $otherSchedule->waktu_mulai = $this->schedule->waktu_mulai->copy()->addDay();
-        $otherSchedule->waktu_selesai = $this->schedule->waktu_selesai->copy()->addDay();
-        $otherSchedule->save();
+        $otherClass = $this->class->replicate();
+        $otherClass->fill(['kode' => 'X-CTK', 'nama' => 'X TKJ']);
+        $otherClass->save();
+        $otherRoom = Ruangan::create(['kode_ruang' => 'R-CTK-2', 'nama_ruang' => 'Ruang 2']);
+        $emptyRoom = Ruangan::create(['kode_ruang' => 'R-CTK-3', 'nama_ruang' => 'Ruang 3']);
+        $first = $this->createStudent('siswa-satu', $this->room);
+        $second = $this->createStudent('siswa-dua', $this->room, ['kelas_id' => $otherClass->id]);
+        $third = $this->createStudent('siswa-tiga', $otherRoom);
+        $unregistered = $this->createStudent('siswa-tidak-terdaftar', $emptyRoom);
 
-        $this->actingAs($this->admin)
-            ->get(route('portal.print.attendance'))
+        foreach ([$first, $second, $third] as $student) {
+            $this->createAttempt($student, false);
+        }
+
+        $emptySchedule = $this->schedule->replicate();
+        $emptySchedule->waktu_mulai = $this->schedule->waktu_mulai->copy()->addDay();
+        $emptySchedule->waktu_selesai = $this->schedule->waktu_selesai->copy()->addDay();
+        $emptySchedule->save();
+
+        $this->actingAs($this->admin)->get(route('portal.print.attendance'))
+            ->assertOk()->assertDontSee($first->no_peserta)->assertDontSee('Cetak Semua Daftar Hadir');
+
+        $response = $this->get(route('portal.print.attendance', ['tampilkan' => 1]))
             ->assertOk()
-            ->assertDontSee($student->no_peserta)
-            ->assertDontSee('Cetak Semua Daftar Hadir');
-        $this->get(route('portal.print.attendance', ['tampilkan' => 1, 'mapel_id' => '', 'jadwal_id' => '']))
-            ->assertOk()
-            ->assertViewHas('schedules', fn ($schedules) => $schedules->modelKeys() === [$otherSchedule->id, $this->schedule->id])
-            ->assertSee($student->no_peserta)
+            ->assertDontSee($unregistered->no_peserta)
+            ->assertDontSee('Ruang 3</td>', false)
+            ->assertDontSee('Semua Ruang</td>', false)
             ->assertSee('Cetak Semua Daftar Hadir');
+
+        $sheets = $response->viewData('sheets');
+        $this->assertCount(3, $sheets);
+        $this->assertEqualsCanonicalizing([
+            [$this->schedule->id, $this->room->nama_ruang, $this->class->nama, [$first->id]],
+            [$this->schedule->id, $this->room->nama_ruang, $otherClass->nama, [$second->id]],
+            [$this->schedule->id, $otherRoom->nama_ruang, $this->class->nama, [$third->id]],
+        ], $sheets->map(fn ($sheet) => [
+            $sheet['schedule']->id,
+            $sheet['roomName'],
+            $sheet['className'],
+            $sheet['participants']->pluck('siswa_id')->all(),
+        ])->all());
+        $response->assertSee('<tr><td>KELAS</td><td>:</td><td>X TKJ</td></tr>', false);
     }
 
     public function test_minutes_and_grade_print_pages_render_schedule_participants_and_signatures(): void

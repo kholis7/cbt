@@ -95,26 +95,19 @@
             <button type="submit" class="button">Terapkan Filter</button>
             <a href="{{ route('portal.home') }}" class="button secondary">Kembali</a>
         </form>
-        @if ($schedules->isNotEmpty())
+        @if ($sheets->isNotEmpty())
             <button type="button" class="button" onclick="printDocument()">Cetak Semua Daftar Hadir</button>
         @endif
     </section>
 
     @if (! $applied)
         <div class="empty-state no-print">Klik Terapkan Filter untuk menampilkan daftar hadir.</div>
-    @elseif ($schedules->isEmpty())
-        <div class="empty-state no-print">Tidak ada jadwal ujian yang cocok dengan filter.</div>
+    @elseif ($sheets->isEmpty())
+        <div class="empty-state no-print">Tidak ada peserta ujian yang cocok dengan filter.</div>
     @endif
 
-    @foreach ($schedules as $schedule)
-        @php
-            $participants = $schedule->peserta;
-            $schoolName = $identity?->nama_sekolah ?: 'SMKS YAPIIM INDRAMAYU';
-            $roomNames = $participants->pluck('siswa.ruangan.nama_ruang')->filter()->unique();
-            $roomName = $filters['ruangan_id']
-                ? $rooms->firstWhere('id', $filters['ruangan_id'])?->nama_ruang
-                : ($roomNames->count() === 1 ? $roomNames->first() : 'Semua Ruang');
-        @endphp
+    @php($schoolName = $identity?->nama_sekolah ?: 'SMKS YAPIIM INDRAMAYU')
+    @foreach ($sheets as ['schedule' => $schedule, 'participants' => $participants, 'roomName' => $roomName, 'className' => $className])
         <section class="paper attendance-sheet print-page-break">
             <header class="document-header">
                 <div class="school-logo">
@@ -151,7 +144,8 @@
                 <table aria-label="Sekolah dan jadwal">
                     <tbody>
                         <tr><td>NAMA SEKOLAH</td><td>:</td><td><strong>{{ mb_strtoupper($schoolName) }}</strong></td></tr>
-                        <tr><td>RUANG</td><td>:</td><td>{{ $roomName ?: '-' }}</td></tr>
+                        <tr><td>RUANG</td><td>:</td><td>{{ $roomName ?? 'Belum ditentukan' }}</td></tr>
+                        <tr><td>KELAS</td><td>:</td><td>{{ $className ?? 'Belum ditentukan' }}</td></tr>
                         <tr><td>HARI/TANGGAL</td><td>:</td><td>{{ $schedule->waktu_mulai->translatedFormat('l, d F Y') }}</td></tr>
                         <tr><td>MATA PELAJARAN</td><td>:</td><td><strong>{{ $schedule->bankSoal->mataPelajaran->nama_mapel }}</strong></td></tr>
                     </tbody>
@@ -170,7 +164,7 @@
                     <tr><th style="width:36px;text-align:center">No</th><th>Username</th><th>No Peserta</th><th>Nama Peserta</th><th style="width:24%;text-align:center">Tanda Tangan</th><th style="width:12%;text-align:center">Ket</th></tr>
                 </thead>
                 <tbody>
-                    @forelse ($participants as $participant)
+                    @foreach ($participants as $participant)
                         <tr>
                             <td style="text-align:center">{{ $loop->iteration }}</td>
                             <td>{{ $participant->siswa->username }}</td>
@@ -179,9 +173,7 @@
                             <td class="signature-cell {{ $loop->iteration % 2 === 1 ? 'left' : 'center' }}">{{ $loop->iteration }}.</td>
                             <td></td>
                         </tr>
-                    @empty
-                        <tr><td colspan="6" style="text-align:center">Tidak ada peserta pada filter ini.</td></tr>
-                    @endforelse
+                    @endforeach
                 </tbody>
             </table>
 

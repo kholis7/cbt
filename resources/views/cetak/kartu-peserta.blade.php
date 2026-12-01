@@ -124,7 +124,7 @@
                 </div>
                 <div class="card-header-text">
                     <h2>KARTU PESERTA</h2>
-                    <strong>{{ mb_strtoupper($activeExamType?->nama ?: 'UJIAN SEKOLAH') }}@if ($activeExamType?->kode) ({{ mb_strtoupper($activeExamType->kode) }})@endif</strong>
+                    <strong>{{ mb_strtoupper($activeExamType?->nama ?: 'UJIAN SEKOLAH') }}</strong>
                     <strong>{{ mb_strtoupper($identity?->nama_sekolah ?: 'SMKS YAPIIM INDRAMAYU') }}</strong>
                     <strong>TAHUN PELAJARAN {{ $identity?->tahun_ajaran ?: '-' }}</strong>
                 </div>

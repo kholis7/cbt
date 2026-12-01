@@ -219,7 +219,7 @@ class CetakUjianTest extends TestCase
             ->assertSee('Cetak Kartu Peserta Ujian')
             ->assertSee('PTS')
             ->assertSee('SMKS YAPIIM')
-            ->assertSeeInOrder(['Logo contoh Tut Wuri Handayani', 'KARTU PESERTA', 'PTS (PTS-CTK)', 'SMKS YAPIIM', 'TAHUN PELAJARAN 2026/2027', 'Logo sekolah YP'])
+            ->assertSeeInOrder(['Logo contoh Tut Wuri Handayani', 'KARTU PESERTA', '<strong>PTS</strong>', 'SMKS YAPIIM', 'TAHUN PELAJARAN 2026/2027', 'Logo sekolah YP'], false)
             ->assertSee('NIS-SISWA-KARTU')
             ->assertSee($this->class->nama.' / '.$this->room->nama_ruang)
             ->assertSeeInOrder(['No. Peserta', 'Nama Lengkap', 'Kelas / Ruang', 'Username', 'Diberikan terpisah', 'Kepala Sekolah'])

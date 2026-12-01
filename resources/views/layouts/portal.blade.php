@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Portal CBT') | SMKS YAPIIM INDRAMAYU</title>
+    @php
+        $identitasSekolah = \App\Models\IdentitasSekolah::query()->first(['nama_sekolah', 'logo_path']);
+    @endphp
+    @include('layouts.school-favicon')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('head')
     @include('layouts.session-history')
@@ -12,7 +16,6 @@
 <body class="min-h-screen bg-slate-50 text-slate-900">
     @php
         $pengguna = auth()->user();
-        $identitasSekolah = \App\Models\IdentitasSekolah::query()->first(['nama_sekolah', 'logo_path']);
         $namaSekolah = $identitasSekolah?->nama_sekolah ?: 'SMKS YAPIIM INDRAMAYU';
         $roleLabels = ['admin' => 'Admin / Proktor', 'guru' => 'Guru Mapel', 'siswa' => 'Peserta Didik'];
         $roleLabel = $roleLabels[$pengguna->peran] ?? 'Pengguna';
@@ -24,56 +27,57 @@
         $navigation = [];
         if ($pengguna->peran === 'admin') {
             $navigation = [
-                ['type' => 'item', 'label' => 'Dashboard', 'href' => route('portal.home'), 'active' => request()->routeIs('portal.home'), 'icon' => '▦'],
-                ['type' => 'group', 'title' => 'Master Data', 'icon' => '◫', 'open' => request()->routeIs('portal.master-data.*'), 'items' => [
-                    ['label' => 'Data Siswa', 'href' => route('portal.master-data.pengguna.index', ['peran' => 'siswa']), 'active' => request()->routeIs('portal.master-data.pengguna.*') && request()->route('peran') === 'siswa'],
-                    ['label' => 'Data Guru', 'href' => route('portal.master-data.pengguna.index', ['peran' => 'guru']), 'active' => request()->routeIs('portal.master-data.pengguna.*') && request()->route('peran') === 'guru'],
-                    ['label' => 'Data Jenis Ujian', 'href' => $datasetHref('jenis-ujian'), 'active' => $datasetActive('jenis-ujian')],
-                    ['label' => 'Data Level', 'href' => route('portal.master-data.levels.index'), 'active' => request()->routeIs('portal.master-data.levels.*')],
-                    ['label' => 'Data Kelas', 'href' => $datasetHref('kelas'), 'active' => $datasetActive('kelas')],
-                    ['label' => 'Data Kejuruan', 'href' => $datasetHref('kejuruan'), 'active' => $datasetActive('kejuruan')],
-                    ['label' => 'Data Pelajaran', 'href' => $datasetHref('mata-pelajaran'), 'active' => $datasetActive('mata-pelajaran')],
-                    ['label' => 'Data Ruangan', 'href' => $datasetHref('ruangan'), 'active' => $datasetActive('ruangan')],
-                    ['label' => 'Data Sesi', 'href' => $datasetHref('sesi'), 'active' => $datasetActive('sesi')],
-                    ['label' => 'Import Data Master', 'href' => route('portal.master-data.import.index'), 'active' => request()->routeIs('portal.master-data.import.*')],
+                ['type' => 'item', 'label' => 'Dashboard', 'icon' => 'fa-gauge-high', 'href' => route('portal.home'), 'active' => request()->routeIs('portal.home')],
+                ['type' => 'group', 'title' => 'Master Data', 'icon' => 'fa-database', 'open' => request()->routeIs('portal.master-data.*'), 'items' => [
+                    ['label' => 'Data Siswa', 'icon' => 'fa-user-graduate', 'href' => route('portal.master-data.pengguna.index', ['peran' => 'siswa']), 'active' => request()->routeIs('portal.master-data.pengguna.*') && request()->route('peran') === 'siswa'],
+                    ['label' => 'Data Guru', 'icon' => 'fa-chalkboard-user', 'href' => route('portal.master-data.pengguna.index', ['peran' => 'guru']), 'active' => request()->routeIs('portal.master-data.pengguna.*') && request()->route('peran') === 'guru'],
+                    ['label' => 'Data Jenis Ujian', 'icon' => 'fa-list-check', 'href' => $datasetHref('jenis-ujian'), 'active' => $datasetActive('jenis-ujian')],
+                    ['label' => 'Data Level', 'icon' => 'fa-layer-group', 'href' => route('portal.master-data.levels.index'), 'active' => request()->routeIs('portal.master-data.levels.*')],
+                    ['label' => 'Data Kelas', 'icon' => 'fa-users', 'href' => $datasetHref('kelas'), 'active' => $datasetActive('kelas')],
+                    ['label' => 'Data Kejuruan', 'icon' => 'fa-graduation-cap', 'href' => $datasetHref('kejuruan'), 'active' => $datasetActive('kejuruan')],
+                    ['label' => 'Data Pelajaran', 'icon' => 'fa-book', 'href' => $datasetHref('mata-pelajaran'), 'active' => $datasetActive('mata-pelajaran')],
+                    ['label' => 'Data Ruangan', 'icon' => 'fa-door-open', 'href' => $datasetHref('ruangan'), 'active' => $datasetActive('ruangan')],
+                    ['label' => 'Data Sesi', 'icon' => 'fa-clock', 'href' => $datasetHref('sesi'), 'active' => $datasetActive('sesi')],
+                    ['label' => 'Import Data Master', 'icon' => 'fa-file-import', 'href' => route('portal.master-data.import.index'), 'active' => request()->routeIs('portal.master-data.import.*')],
                 ]],
-                ['type' => 'group', 'title' => 'Bank Soal', 'icon' => '▤', 'open' => request()->routeIs('portal.question-banks.*') || request()->routeIs('portal.supporting-files.*'), 'items' => [
-                    ['label' => 'Daftar Bank Soal', 'href' => route('portal.question-banks.index'), 'active' => request()->routeIs('portal.question-banks.*')],
-                    ['label' => 'File Pendukung', 'href' => route('portal.supporting-files.index'), 'active' => request()->routeIs('portal.supporting-files.*')],
+                ['type' => 'group', 'title' => 'Bank Soal', 'icon' => 'fa-folder-open', 'open' => request()->routeIs('portal.question-banks.*') || request()->routeIs('portal.supporting-files.*'), 'items' => [
+                    ['label' => 'Daftar Bank Soal', 'icon' => 'fa-folder-open', 'href' => route('portal.question-banks.index'), 'active' => request()->routeIs('portal.question-banks.*')],
+                    ['label' => 'File Pendukung', 'icon' => 'fa-paperclip', 'href' => route('portal.supporting-files.index'), 'active' => request()->routeIs('portal.supporting-files.*')],
                 ]],
-                ['type' => 'group', 'title' => 'Operasional Ujian', 'icon' => '◷', 'open' => request()->routeIs('portal.schedules.*') || request()->routeIs('portal.monitoring.*') || $featureActive('monitoring'), 'items' => [
-                    ['label' => 'Jadwal & Sesi', 'href' => route('portal.schedules.index'), 'active' => request()->routeIs('portal.schedules.*')],
-                    ['label' => 'Monitoring Peserta', 'href' => route('portal.monitoring.index'), 'active' => request()->routeIs('portal.monitoring.*')],
+                ['type' => 'group', 'title' => 'Operasional Ujian', 'icon' => 'fa-calendar-days', 'open' => request()->routeIs('portal.schedules.*') || request()->routeIs('portal.monitoring.*') || $featureActive('monitoring'), 'items' => [
+                    ['label' => 'Jadwal & Sesi', 'icon' => 'fa-calendar-check', 'href' => route('portal.schedules.index'), 'active' => request()->routeIs('portal.schedules.*')],
+                    ['label' => 'Monitoring Peserta', 'icon' => 'fa-desktop', 'href' => route('portal.monitoring.index'), 'active' => request()->routeIs('portal.monitoring.*')],
                 ]],
-                ['type' => 'group', 'title' => 'Evaluasi & Laporan', 'icon' => '▥', 'open' => $featureActive('reports'), 'items' => [
-                    ['label' => 'Rekap Nilai', 'href' => route('portal.reports.index'), 'active' => request()->routeIs('portal.reports.*')],
+                ['type' => 'group', 'title' => 'Evaluasi & Laporan', 'icon' => 'fa-chart-column', 'open' => $featureActive('reports'), 'items' => [
+                    ['label' => 'Rekap Nilai', 'icon' => 'fa-chart-column', 'href' => route('portal.reports.index'), 'active' => request()->routeIs('portal.reports.*')],
                 ]],
-                ['type' => 'group', 'title' => 'Cetak', 'icon' => '▣', 'open' => request()->routeIs('portal.print.*'), 'items' => [
-                    ['label' => 'Cetak Daftar Hadir', 'href' => route('portal.print.attendance'), 'active' => request()->routeIs('portal.print.attendance')],
-                    ['label' => 'Cetak Kartu Peserta Ujian', 'href' => route('portal.print.cards'), 'active' => request()->routeIs('portal.print.cards')],
+                ['type' => 'group', 'title' => 'Cetak', 'icon' => 'fa-print', 'open' => request()->routeIs('portal.print.*'), 'items' => [
+                    ['label' => 'Cetak Daftar Hadir', 'icon' => 'fa-clipboard-list', 'href' => route('portal.print.attendance'), 'active' => request()->routeIs('portal.print.attendance')],
+                    ['label' => 'Cetak Kartu Peserta Ujian', 'icon' => 'fa-id-card', 'href' => route('portal.print.cards'), 'active' => request()->routeIs('portal.print.cards')],
                 ]],
-                ['type' => 'item', 'label' => 'Pengumuman', 'href' => route('portal.announcements.index'), 'active' => request()->routeIs('portal.announcements.*'), 'icon' => '◉'],
-                ['type' => 'group', 'title' => 'Pengaturan', 'icon' => '⚙', 'open' => request()->routeIs('portal.settings.*'), 'items' => [
-                    ['label' => 'Identitas Sekolah', 'href' => route('portal.settings.school-identity.edit'), 'active' => request()->routeIs('portal.settings.school-identity.*')],
-                    ['label' => 'Pengaturan Sistem', 'href' => route('portal.settings.system.edit'), 'active' => request()->routeIs('portal.settings.system.*')],
-                    ['label' => 'Kosongkan Data', 'href' => route('portal.settings.clear-data.index'), 'active' => request()->routeIs('portal.settings.clear-data.*')],
+                ['type' => 'item', 'label' => 'Pengumuman', 'icon' => 'fa-bullhorn', 'href' => route('portal.announcements.index'), 'active' => request()->routeIs('portal.announcements.*')],
+                ['type' => 'group', 'title' => 'Pengaturan', 'icon' => 'fa-gear', 'open' => request()->routeIs('portal.settings.*'), 'items' => [
+                    ['label' => 'Identitas Sekolah', 'icon' => 'fa-school', 'href' => route('portal.settings.school-identity.edit'), 'active' => request()->routeIs('portal.settings.school-identity.*')],
+                    ['label' => 'Pengaturan Sistem', 'icon' => 'fa-sliders', 'href' => route('portal.settings.system.edit'), 'active' => request()->routeIs('portal.settings.system.*')],
+                    ['label' => 'Kosongkan Data', 'icon' => 'fa-trash', 'href' => route('portal.settings.clear-data.index'), 'active' => request()->routeIs('portal.settings.clear-data.*')],
                 ]],
             ];
         } elseif ($pengguna->peran === 'guru') {
             $navigation = [
-                ['type' => 'item', 'label' => 'Daftar Bank Soal', 'href' => route('portal.question-banks.index'), 'active' => request()->routeIs('portal.question-banks.*'), 'icon' => '▤'],
-                ['type' => 'group', 'title' => 'Perangkat Soal', 'icon' => '◫', 'open' => request()->routeIs('portal.supporting-files.*'), 'items' => [
-                    ['label' => 'File Pendukung', 'href' => route('portal.supporting-files.index'), 'active' => request()->routeIs('portal.supporting-files.*')],
+                ['type' => 'item', 'label' => 'Beranda', 'icon' => 'fa-house', 'href' => route('portal.home'), 'active' => request()->routeIs('portal.home')],
+                ['type' => 'item', 'label' => 'Daftar Bank Soal', 'icon' => 'fa-folder-open', 'href' => route('portal.question-banks.index'), 'active' => request()->routeIs('portal.question-banks.*')],
+                ['type' => 'group', 'title' => 'Perangkat Soal', 'icon' => 'fa-toolbox', 'open' => request()->routeIs('portal.supporting-files.*'), 'items' => [
+                    ['label' => 'File Pendukung', 'icon' => 'fa-paperclip', 'href' => route('portal.supporting-files.index'), 'active' => request()->routeIs('portal.supporting-files.*')],
                 ]],
-                ['type' => 'group', 'title' => 'Penilaian', 'icon' => '✓', 'open' => request()->routeIs('portal.teacher-grading.*'), 'items' => [
-                    ['label' => 'Koreksi Esai', 'href' => route('portal.teacher-grading.essays.index'), 'active' => request()->routeIs('portal.teacher-grading.essays.*')],
-                    ['label' => 'Lihat Nilai', 'href' => route('portal.teacher-grading.grades.index'), 'active' => request()->routeIs('portal.teacher-grading.grades.*')],
+                ['type' => 'group', 'title' => 'Penilaian', 'icon' => 'fa-clipboard-check', 'open' => request()->routeIs('portal.teacher-grading.*'), 'items' => [
+                    ['label' => 'Koreksi Esai', 'icon' => 'fa-pen-to-square', 'href' => route('portal.teacher-grading.essays.index'), 'active' => request()->routeIs('portal.teacher-grading.essays.*')],
+                    ['label' => 'Lihat Nilai', 'icon' => 'fa-chart-column', 'href' => route('portal.teacher-grading.grades.index'), 'active' => request()->routeIs('portal.teacher-grading.grades.*')],
                 ]],
             ];
         } else {
             $navigation = [
-                ['type' => 'item', 'label' => 'Ruang Ujian', 'href' => route('portal.student-exams.index'), 'active' => request()->routeIs('portal.student-exams.*'), 'icon' => '▣'],
-                ['type' => 'item', 'label' => 'Hasil Ujian', 'href' => route('portal.student-results.index'), 'active' => request()->routeIs('portal.student-results.*'), 'icon' => '★'],
+                ['type' => 'item', 'label' => 'Ruang Ujian', 'icon' => 'fa-file-pen', 'href' => route('portal.student-exams.index'), 'active' => request()->routeIs('portal.student-exams.*')],
+                ['type' => 'item', 'label' => 'Hasil Ujian', 'icon' => 'fa-square-poll-vertical', 'href' => route('portal.student-results.index'), 'active' => request()->routeIs('portal.student-results.*')],
             ];
         }
     @endphp
@@ -99,14 +103,14 @@
                     @if ($entry['type'] === 'item')
                         <a href="{{ $entry['href'] }}" @if ($entry['active']) aria-current="page" @endif
                             class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ $entry['active'] ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-200 hover:bg-slate-800 hover:text-white' }}">
-                            <span aria-hidden="true" class="w-4 text-center">{{ $entry['icon'] }}</span>
+                            <span aria-hidden="true" class="fa-solid {{ $entry['icon'] }} w-4 shrink-0 text-center"></span>
                             <span class="truncate">{{ $entry['label'] }}</span>
                         </a>
                     @else
                         <details class="group" @if ($entry['open']) open @endif>
                             <summary class="flex cursor-pointer list-none items-center justify-between rounded-xl px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-400 transition hover:bg-slate-800/70 hover:text-white [&::-webkit-details-marker]:hidden">
                                 <span class="flex items-center gap-3">
-                                    <span aria-hidden="true" class="w-4 text-center text-sm">{{ $entry['icon'] }}</span>
+                                    <span aria-hidden="true" class="fa-solid {{ $entry['icon'] }} w-4 shrink-0 text-center text-sm"></span>
                                     <span>{{ $entry['title'] }}</span>
                                 </span>
                                 <span aria-hidden="true" class="text-sm transition group-open:rotate-90">›</span>
@@ -114,8 +118,9 @@
                             <div class="ml-5 mt-1 space-y-1 border-l border-slate-800 pl-3">
                                 @foreach ($entry['items'] as $item)
                                     <a href="{{ $item['href'] }}" @if ($item['active']) aria-current="page" @endif
-                                        class="flex items-center rounded-xl px-3 py-2 text-xs font-medium transition sm:text-sm {{ $item['active'] ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                                        <span class="truncate">{{ $item['label'] }}</span>
+                                        class="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition sm:text-sm {{ $item['active'] ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                                        <span aria-hidden="true" class="fa-solid {{ $item['icon'] }} w-4 shrink-0 text-center"></span>
+                                        <span>{{ $item['label'] }}</span>
                                     </a>
                                 @endforeach
                             </div>
@@ -128,7 +133,7 @@
                 <form action="{{ route('logout') }}" method="POST">
                     @csrf
                     <button type="submit" class="w-full rounded-xl border border-slate-700 bg-slate-800 px-3 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-700">
-                        Keluar dari Akun
+                        <span aria-hidden="true" class="fa-solid fa-right-from-bracket mr-1"></span> Keluar dari Akun
                     </button>
                 </form>
             </div>

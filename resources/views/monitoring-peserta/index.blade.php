@@ -98,6 +98,10 @@
                                             <button type="submit" class="rounded-md bg-amber-500 px-2.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400">Buka Kunci</button>
                                         </form>
                                     @endif
+                                    <form action="{{ route('portal.monitoring.end-login', $record) }}" method="POST" onsubmit="return confirm('Akhiri sesi login peserta agar bisa masuk dari perangkat lain? Jawaban yang tersimpan akan tetap ada.')">
+                                        @csrf
+                                        <button type="submit" class="rounded-md border border-blue-300 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50">Akhiri Sesi Login</button>
+                                    </form>
                                     <form action="{{ route('portal.monitoring.reset', $record) }}" method="POST" onsubmit="return confirm('Reset sesi ini? Semua jawaban dan nilai tersimpan akan dihapus permanen.')">
                                         @csrf
                                         <button type="submit" class="rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">Reset Sesi</button>

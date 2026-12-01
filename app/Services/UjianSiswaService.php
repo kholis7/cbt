@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\BankSoal;
 use App\Models\ButirSoal;
 use App\Models\JadwalUjian;
 use App\Models\UjianPeserta;
@@ -21,8 +22,30 @@ class UjianSiswaService
 
     public function selectQuestions(JadwalUjian $schedule, int $participantId): Collection
     {
-        $bank = $schedule->bankSoal()->firstOrFail();
-        $availableByType = $bank->butirSoal()->where('is_draft', false)->orderBy('id')->get()->groupBy('tipe_soal');
+        $selected = $this->questionsFromBank(
+            $schedule->bankSoal()->firstOrFail(),
+            $participantId,
+            (bool) $schedule->acak_soal,
+        );
+
+        return $this->orderedForAttempt($selected, $participantId, $schedule->acak_soal)->values();
+    }
+
+    public function bankIsReady(BankSoal $bank): bool
+    {
+        try {
+            $this->questionsFromBank($bank);
+
+            return true;
+        } catch (ValidationException) {
+            return false;
+        }
+    }
+
+    private function questionsFromBank(BankSoal $bank, ?int $participantId = null, bool $shuffle = false): Collection
+    {
+        $bank->loadMissing(['butirSoal' => fn ($query) => $query->where('is_draft', false)]);
+        $availableByType = $bank->butirSoal->sortBy('id')->groupBy('tipe_soal');
         $composition = $bank->komposisi_json;
         $selected = collect();
 
@@ -45,7 +68,9 @@ class UjianSiswaService
                 }
 
                 $selected = $selected->concat(
-                    $this->orderedForAttempt($questions, $participantId, $schedule->acak_soal)->take($shown)
+                    $participantId === null
+                        ? $questions
+                        : $this->orderedForAttempt($questions, $participantId, $shuffle)->take($shown)
                 );
             }
         }
@@ -66,7 +91,7 @@ class UjianSiswaService
             }
         }
 
-        return $this->orderedForAttempt($selected, $participantId, $schedule->acak_soal)->values();
+        return $selected;
     }
 
     public function questionsForAttempt(UjianPeserta $participant): Collection

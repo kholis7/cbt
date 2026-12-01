@@ -77,14 +77,23 @@ class LoginController extends Controller
                 return ['status' => $gagalLogin >= $maxFailures ? 'locked' : 'invalid'];
             }
 
+            if ($pengguna->active_login_token && $pengguna->active_login_expires_at?->isFuture()) {
+                return ['status' => 'in_use'];
+            }
+
+            $loginToken = (string) Str::uuid();
             $pengguna->forceFill([
+                'active_login_token' => $loginToken,
+                'active_login_expires_at' => now()->addMinutes((int) config('session.lifetime')),
+                'remember_token' => null,
                 'gagal_login' => 0,
                 'terkunci_sampai' => null,
             ])->save();
 
             return [
                 'status' => 'success',
-                'pengguna_id' => $pengguna->id,
+                'pengguna' => $pengguna,
+                'login_token' => $loginToken,
             ];
         });
 
@@ -100,9 +109,11 @@ class LoginController extends Controller
         }
 
         if ($result['status'] !== 'success') {
-            $message = $result['status'] === 'locked'
-                ? 'Akun terkunci sementara. Silakan coba kembali setelah 60 detik.'
-                : 'Username atau kata sandi tidak valid.';
+            $message = match ($result['status']) {
+                'locked' => 'Akun terkunci sementara. Silakan coba kembali setelah 60 detik.',
+                'in_use' => 'Akun masih masuk di perangkat lain. Keluar dari perangkat tersebut atau hubungi proktor jika perangkat bermasalah.',
+                default => 'Username atau kata sandi tidak valid.',
+            };
 
             return back()
                 ->withErrors(['username' => $message])
@@ -110,14 +121,21 @@ class LoginController extends Controller
         }
 
         RateLimiter::clear($unknownUserKey);
-        Auth::login(Pengguna::query()->findOrFail($result['pengguna_id']), $request->boolean('remember'));
+        Auth::login($result['pengguna']);
         $request->session()->regenerate();
+        $request->session()->put('active_login_token', $result['login_token']);
 
         return redirect()->intended(route('portal.home'));
     }
 
     public function destroy(Request $request): RedirectResponse
     {
+        $token = $request->session()->get('active_login_token');
+        if (is_string($token)) {
+            Pengguna::query()->whereKey($request->user()->id)->where('active_login_token', $token)
+                ->update(['active_login_token' => null, 'active_login_expires_at' => null]);
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

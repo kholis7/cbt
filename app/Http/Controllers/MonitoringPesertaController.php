@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\LogAktivitas;
+use App\Models\Pengguna;
 use App\Models\UjianPeserta;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -59,6 +60,23 @@ class MonitoringPesertaController extends Controller
 
         return redirect()->route('portal.monitoring.index')
             ->with('status', 'Kunci sesi peserta berhasil dibuka.');
+    }
+
+    public function endLogin(Request $request, UjianPeserta $ujianPeserta): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $ujianPeserta) {
+            $siswa = Pengguna::query()->where('peran', 'siswa')->lockForUpdate()->findOrFail($ujianPeserta->siswa_id);
+            $siswa->forceFill([
+                'active_login_token' => null,
+                'active_login_expires_at' => null,
+                'remember_token' => null,
+            ])->save();
+
+            $this->logActivity($request, 'Mengakhiri sesi login '.$siswa->nama, 'warning');
+        });
+
+        return redirect()->route('portal.monitoring.index')
+            ->with('status', 'Sesi login peserta diakhiri. Peserta dapat masuk lagi dan melanjutkan ujian dengan jawaban tersimpan.');
     }
 
     public function reset(Request $request, UjianPeserta $ujianPeserta): RedirectResponse

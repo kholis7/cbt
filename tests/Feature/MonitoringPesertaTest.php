@@ -158,6 +158,45 @@ class MonitoringPesertaTest extends TestCase
         ]);
     }
 
+    public function test_proctor_can_end_login_and_student_can_continue_on_a_new_device(): void
+    {
+        $participant = $this->createParticipant(['mulai_pada' => now()->subMinutes(2)]);
+        $answer = $this->createAnswer($participant);
+        $credentials = ['username' => $this->siswa->username, 'password' => 'password'];
+
+        $this->post(route('login.store'), $credentials)->assertRedirect(route('portal.home'));
+        $oldToken = $this->siswa->fresh()->active_login_token;
+        $this->assertNotNull($oldToken);
+        $this->assertAuthenticatedAs($this->siswa);
+
+        $guardKey = auth()->guard('web')->getName();
+        session()->flush();
+        auth()->forgetGuards();
+        $this->from(route('login'))->post(route('login.store'), $credentials)
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors(['username' => 'Akun masih masuk di perangkat lain. Keluar dari perangkat tersebut atau hubungi proktor jika perangkat bermasalah.']);
+        $this->assertGuest();
+
+        $this->actingAs($this->admin)->post(route('portal.monitoring.end-login', $participant))
+            ->assertRedirect(route('portal.monitoring.index'));
+        $this->assertNull($this->siswa->fresh()->active_login_token);
+
+        auth()->forgetGuards();
+        $this->withSession([$guardKey => $this->siswa->id, 'active_login_token' => $oldToken])
+            ->getJson(route('portal.profile'))->assertUnauthorized();
+
+        auth()->forgetGuards();
+        $this->post(route('login.store'), $credentials)->assertRedirect(route('portal.home'));
+        $this->assertAuthenticatedAs($this->siswa);
+        $this->assertNotSame($oldToken, $this->siswa->fresh()->active_login_token);
+        $this->assertModelExists($answer);
+        $this->assertSame('Mengerjakan', $participant->fresh()->status);
+        $this->assertEquals($participant->mulai_pada, $participant->fresh()->mulai_pada);
+
+        $this->post(route('logout'))->assertRedirect(route('login'));
+        $this->assertNull($this->siswa->fresh()->active_login_token);
+    }
+
     public function test_reset_clears_answers_results_and_timestamps_but_keeps_participant_assignment(): void
     {
         $participant = $this->createParticipant([
@@ -229,6 +268,8 @@ class MonitoringPesertaTest extends TestCase
             ->assertForbidden();
 
         $this->post(route('portal.monitoring.unlock', $participant))
+            ->assertForbidden();
+        $this->post(route('portal.monitoring.end-login', $participant))
             ->assertForbidden();
     }
 

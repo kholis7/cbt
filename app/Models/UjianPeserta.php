@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,6 +10,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class UjianPeserta extends Model
 {
     protected $table = 'ujian_peserta';
+
+    public function scopeCompletedForTeacher(Builder $query, int $teacherId): Builder
+    {
+        return $query->where('status', 'Selesai')
+            ->whereNotNull('selesai_pada')
+            ->whereHas('jadwal.bankSoal', fn (Builder $bank) => $bank->where('guru_id', $teacherId));
+    }
 
     protected $fillable = [
         'jadwal_id',

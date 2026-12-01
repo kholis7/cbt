@@ -39,6 +39,7 @@ class Pengguna extends Authenticatable
         'password',
         'password_tampil',
         'remember_token',
+        'active_login_token',
     ];
 
     protected function casts(): array
@@ -47,6 +48,7 @@ class Pengguna extends Authenticatable
             'password' => 'hashed',
             'password_tampil' => 'encrypted',
             'terkunci_sampai' => 'datetime',
+            'active_login_expires_at' => 'datetime',
         ];
     }
 

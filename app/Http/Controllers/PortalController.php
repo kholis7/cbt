@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BankSoal;
 use App\Models\LogAktivitas;
 use App\Models\MataPelajaran;
 use App\Models\Pengguna;
 use App\Models\Pengumuman;
+use App\Models\UjianPeserta;
+use App\Services\UjianSiswaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,13 +18,29 @@ use Illuminate\View\View;
 
 class PortalController extends Controller
 {
-    public function index(): View|RedirectResponse
+    public function index(UjianSiswaService $examService): View|RedirectResponse
     {
         $pengguna = Auth::user();
         $pengguna->loadMissing('kelas');
 
         if ($pengguna->peran === 'guru') {
-            return redirect()->route('portal.question-banks.index');
+            $banks = BankSoal::query()->where('guru_id', $pengguna->id);
+            $readyBanks = (clone $banks)->where('status_aktif', true)
+                ->with(['butirSoal' => fn ($query) => $query->where('is_draft', false)])
+                ->get()->filter(fn (BankSoal $bank) => $examService->bankIsReady($bank));
+
+            $attempts = UjianPeserta::query()->completedForTeacher($pengguna->id);
+
+            return view('portal.teacher', [
+                'jumlahBankSoal' => $banks->count(),
+                'jumlahBankSoalValid' => $readyBanks->count(),
+                'jumlahPerluKoreksi' => (clone $attempts)->whereHas('jawaban', fn ($answers) => $answers
+                    ->whereNull('skor_esai')
+                    ->whereHas('butirSoal', fn ($questions) => $questions->where('tipe_soal', 'ESAI')))->count(),
+                'jumlahNilai' => $attempts->whereNotNull('nilai_akhir')->count(),
+                'pengumuman' => Pengumuman::query()->whereHas('penulis', fn ($query) => $query->where('peran', 'admin'))
+                    ->latest()->limit(8)->get(),
+            ]);
         }
 
         if ($pengguna->peran === 'siswa') {

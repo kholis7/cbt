@@ -171,10 +171,7 @@ class PenilaianGuruController extends Controller
 
     private function teacherAttempts(int $teacherId): Builder
     {
-        return UjianPeserta::query()
-            ->where('status', 'Selesai')
-            ->whereNotNull('selesai_pada')
-            ->whereHas('jadwal.bankSoal', fn (Builder $query) => $query->where('guru_id', $teacherId));
+        return UjianPeserta::query()->completedForTeacher($teacherId);
     }
 
     private function applyFilters(Builder $query, array $filters): Builder

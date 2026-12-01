@@ -132,8 +132,21 @@ class CetakUjianTest extends TestCase
             ->assertSee('Jumlah Peserta yang Seharusnya Hadir')
             ->assertSee('signature-cell left">1.', false)
             ->assertSee('Proktor CBT')
+            ->assertSee('( ........................................ )')
+            ->assertDontSee('( Nama Pengawas )')
             ->assertDontSee('NIS-SISWA-CETAK-RUANG-LAIN')
             ->assertSee('Cetak Semua Daftar Hadir');
+    }
+
+    public function test_attendance_prints_the_assigned_supervisor_name(): void
+    {
+        $this->schedule->update(['pengawas_id' => $this->bank->guru_id]);
+        $this->createAttempt($this->createStudent('siswa-cetak-pengawas', $this->room), true);
+
+        $this->actingAs($this->admin)->get(route('portal.print.attendance', ['jadwal_id' => $this->schedule->id]))
+            ->assertOk()
+            ->assertSee('( '.$this->bank->guru->nama.' )')
+            ->assertDontSee('( ........................................ )');
     }
 
     public function test_attendance_without_filters_shows_all_exam_schedules(): void

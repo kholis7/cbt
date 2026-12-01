@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\BankSoal;
 use App\Models\IdentitasSekolah;
 use App\Models\LogAktivitas;
 use App\Models\MataPelajaran;
 use App\Models\Pengguna;
+use App\Models\Pengumuman;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -93,17 +95,21 @@ class PortalDashboardTest extends TestCase
         $this->assertSame(0, preg_match('/<details\b[^>]*\bopen(?:\s|>)/', $response->getContent()));
     }
 
-    public function test_school_logo_replaces_sidebar_initials_when_uploaded(): void
+    public function test_school_logo_is_used_for_sidebar_and_favicon(): void
     {
-        $this->actingAs($this->createPengguna('admin', 'admin-school-logo'));
         $logoPath = 'identitas-sekolah/logo/logo-sekolah.png';
         IdentitasSekolah::query()->create([
             'nama_sekolah' => 'SMK Logo Dinamis',
             'logo_path' => $logoPath,
         ]);
 
+        $favicon = '<link rel="icon" href="'.asset('storage/'.$logoPath).'">';
+        $this->get(route('login'))->assertOk()->assertSee($favicon, false);
+
+        $this->actingAs($this->createPengguna('admin', 'admin-school-logo'));
         $response = $this->get(route('portal.home'))
             ->assertOk()
+            ->assertSee($favicon, false)
             ->assertSee('alt="Logo SMK Logo Dinamis"', false)
             ->assertSee('src="'.asset('storage/'.$logoPath).'"', false);
 
@@ -148,10 +154,43 @@ class PortalDashboardTest extends TestCase
     public function test_non_admin_lands_on_role_specific_page_and_cannot_open_another_roles_feature(): void
     {
         $guru = $this->createPengguna('guru', 'guru-dashboard');
+        $admin = $this->createPengguna('admin', 'admin-teacher-home');
+        $otherTeacher = $this->createPengguna('guru', 'other-teacher-home');
+        $subject = MataPelajaran::create(['kode_mapel' => 'TEST-GURU', 'nama_mapel' => 'Mapel Guru']);
+        foreach ([$guru, $otherTeacher] as $owner) {
+            $bank = BankSoal::create([
+                'kode_bank' => 'BANK-HOME-'.$owner->id,
+                'mapel_id' => $subject->id,
+                'guru_id' => $owner->id,
+                'status_aktif' => true,
+                'komposisi_json' => ['PG' => ['shown' => 1]],
+            ]);
+            $bank->butirSoal()->create([
+                'tipe_soal' => 'PG',
+                'pertanyaan_html' => 'Soal PG',
+                'bobot_poin' => 1,
+            ]);
+        }
+        BankSoal::create([
+            'kode_bank' => 'BANK-HOME-EMPTY',
+            'mapel_id' => $subject->id,
+            'guru_id' => $guru->id,
+            'status_aktif' => true,
+        ]);
+        Pengumuman::create(['judul' => 'Info Admin', 'isi' => 'Jadwal ujian baru', 'penulis_id' => $admin->id]);
         $this->actingAs($guru);
 
         $this->get(route('portal.home'))
-            ->assertRedirect(route('portal.question-banks.index'));
+            ->assertOk()
+            ->assertViewHas('jumlahBankSoal', 2)
+            ->assertViewHas('jumlahBankSoalValid', 1)
+            ->assertViewHas('jumlahPerluKoreksi', 0)
+            ->assertViewHas('jumlahNilai', 0)
+            ->assertSee('Info Admin')
+            ->assertSee('Beranda Guru')
+            ->assertSee('Bank Soal Valid')
+            ->assertSee('Koreksi Jawaban')
+            ->assertSee('Lihat Nilai');
 
         $this->get(route('portal.question-banks.index'))
             ->assertOk()

@@ -199,7 +199,7 @@
                 </div>
                 <div class="signatures">
                     <div><strong>Proktor,</strong><div class="signature-space"></div><strong>( {{ $identity?->nama_proktor ?: auth()->user()->nama }} )</strong></div>
-                    <div><strong>Pengawas Ruang,</strong><div class="signature-space"></div><strong>( {{ $schedule->pengawas?->nama ?: 'Nama Pengawas' }} )</strong></div>
+                    <div><strong>Pengawas Ruang,</strong><div class="signature-space"></div><strong>( {{ $schedule->pengawas?->nama ?: '........................................' }} )</strong></div>
                 </div>
             </div>
             <footer class="document-footer">

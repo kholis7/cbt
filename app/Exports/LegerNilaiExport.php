@@ -4,13 +4,15 @@ namespace App\Exports;
 
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use PhpOffice\PhpSpreadsheet\Cell\Cell;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
 
-class LegerNilaiExport extends DefaultValueBinder implements FromArray, ShouldAutoSize, WithCustomValueBinder, WithStrictNullComparison
+class LegerNilaiExport extends DefaultValueBinder implements FromArray, ShouldAutoSize, WithColumnFormatting, WithCustomValueBinder, WithStrictNullComparison
 {
     public function __construct(private readonly array $ledger) {}
 
@@ -40,6 +42,16 @@ class LegerNilaiExport extends DefaultValueBinder implements FromArray, ShouldAu
         }
 
         return $rows;
+    }
+
+    public function columnFormats(): array
+    {
+        $formats = [];
+        for ($index = 0, $count = $this->ledger['subjects']->count(); $index < $count; $index++) {
+            $formats[Coordinate::stringFromColumnIndex($index + 3)] = '0.00';
+        }
+
+        return $formats;
     }
 
     public function bindValue(Cell $cell, mixed $value): bool

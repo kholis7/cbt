@@ -291,6 +291,8 @@ class TeacherGradingTest extends TestCase
         $this->assertSame('0001', $rows[$this->siswa->nama][0]);
         $this->assertEquals(83.5, $rows[$this->siswa->nama][2]);
         $this->assertSame('n', $sheet->getCell('C5')->getDataType());
+        $this->assertSame('0.00', $sheet->getStyle('C5')->getNumberFormat()->getFormatCode());
+        $this->assertSame('s', $sheet->getCell('A5')->getDataType());
         $this->assertEquals(0, $rows[$absent->nama][2]);
         $this->assertSame('n', $sheet->getCell('C4')->getDataType());
         $this->assertSame('-', $rows[$unassigned->nama][2]);

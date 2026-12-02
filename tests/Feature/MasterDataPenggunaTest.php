@@ -243,28 +243,6 @@ class MasterDataPenggunaTest extends TestCase
         $this->assertDatabaseHas('pengguna', ['id' => $this->admin->id]);
     }
 
-    public function test_admin_can_end_only_an_active_teacher_login_from_teacher_data(): void
-    {
-        $teacher = Pengguna::create(['peran' => 'guru', 'nama' => 'Guru Aktif', 'username' => 'guru-sesi-aktif', 'password' => 'kata-sandi-guru']);
-        $expired = Pengguna::create(['peran' => 'guru', 'nama' => 'Guru Kedaluwarsa', 'username' => 'guru-sesi-lama', 'password' => 'kata-sandi-guru']);
-        $teacher->forceFill(['active_login_token' => 'b58214a3-bfd1-472b-8443-2dcccbed01fd', 'active_login_expires_at' => now()->addHour()])->save();
-        $expired->forceFill(['active_login_token' => 'ec945f0c-77f6-42e0-9152-0927b185f8e6', 'active_login_expires_at' => now()->subMinute()])->save();
-
-        $route = fn (Pengguna $user) => route('portal.master-data.pengguna.end-login', ['peran' => 'guru', 'user' => $user->id]);
-        $index = route('portal.master-data.pengguna.index', ['peran' => 'guru']);
-        $this->actingAs($teacher)->post($route($teacher))->assertForbidden();
-        $this->actingAs($this->admin)->get($index)->assertOk()
-            ->assertSee($route($teacher))->assertDontSee($route($expired))->assertDontSee($route($this->admin));
-        $this->post($route($this->admin))->assertNotFound();
-
-        $this->from($index)->post($route($teacher))->assertRedirect($index)->assertSessionHas('status');
-        $this->assertNull($teacher->fresh()->active_login_token);
-        $this->assertNotNull($expired->fresh()->active_login_token);
-        $this->assertTrue(Hash::check('kata-sandi-guru', $teacher->fresh()->password));
-        $this->assertDatabaseHas('log_aktivitas', ['aksi' => 'Mengakhiri sesi login guru Guru Aktif']);
-        $this->get($index)->assertOk()->assertDontSee($route($teacher));
-    }
-
     public function test_non_admin_cannot_manage_students_or_teachers(): void
     {
         $guru = Pengguna::query()->create([

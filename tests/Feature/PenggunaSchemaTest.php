@@ -21,6 +21,42 @@ class PenggunaSchemaTest extends TestCase
         $this->withoutVite();
     }
 
+    public function test_teacher_and_admin_can_replace_a_previous_device_login(): void
+    {
+        foreach (['guru', 'admin'] as $role) {
+            $user = Pengguna::create([
+                'nama' => 'Akun '.$role,
+                'username' => 'pindah-'.$role,
+                'password' => 'kata-sandi-uji',
+                'peran' => $role,
+            ]);
+            $credentials = ['username' => $user->username, 'password' => 'kata-sandi-uji'];
+
+            $this->post(route('login.store'), $credentials)->assertRedirect(route('portal.home'));
+            $oldToken = $user->fresh()->active_login_token;
+            $this->assertNotNull($oldToken);
+            $guardKey = auth()->guard('web')->getName();
+
+            session()->flush();
+            auth()->forgetGuards();
+            $this->post(route('login.store'), $credentials)->assertRedirect(route('portal.home'));
+            $newToken = $user->fresh()->active_login_token;
+            $this->assertNotNull($newToken);
+            $this->assertNotSame($oldToken, $newToken);
+
+            auth()->forgetGuards();
+            $this->withSession([$guardKey => $user->id, 'active_login_token' => $oldToken])
+                ->getJson(route('portal.profile'))->assertUnauthorized();
+            $this->assertSame($newToken, $user->fresh()->active_login_token);
+
+            auth()->forgetGuards();
+            $this->withSession([$guardKey => $user->id, 'active_login_token' => $newToken])
+                ->get(route('portal.profile'))->assertOk();
+            $this->post(route('logout'))->assertRedirect(route('login'));
+            auth()->forgetGuards();
+        }
+    }
+
     public function test_login_page_is_available_to_guests(): void
     {
         $this->get('/login')

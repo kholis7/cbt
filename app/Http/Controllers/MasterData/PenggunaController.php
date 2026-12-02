@@ -185,36 +185,6 @@ class PenggunaController extends Controller
             ->with('status', 'Data '.($peran === 'siswa' ? 'siswa' : 'guru').' berhasil diperbarui.');
     }
 
-    public function endLogin(Request $request, string $peran, int $user): RedirectResponse
-    {
-        abort_unless($peran === 'guru', 404);
-
-        $ended = DB::transaction(function () use ($request, $user) {
-            $teacher = Pengguna::query()->where('peran', 'guru')->lockForUpdate()->findOrFail($user);
-            if (! $teacher->hasActiveLogin()) {
-                return false;
-            }
-
-            $teacher->forceFill([
-                'active_login_token' => null,
-                'active_login_expires_at' => null,
-                'remember_token' => null,
-            ])->save();
-
-            LogAktivitas::query()->create([
-                'aktor' => $request->user()->nama,
-                'aksi' => 'Mengakhiri sesi login guru '.$teacher->nama,
-                'tipe' => 'warning',
-            ]);
-
-            return true;
-        });
-
-        return back()->with('status', $ended
-            ? 'Sesi login guru diakhiri. Guru dapat masuk kembali.'
-            : 'Guru ini tidak memiliki sesi login aktif.');
-    }
-
     public function destroy(Request $request, string $peran, int $user): RedirectResponse
     {
         $this->ensurePeran($peran);

@@ -77,7 +77,7 @@ class LoginController extends Controller
                 return ['status' => $gagalLogin >= $maxFailures ? 'locked' : 'invalid'];
             }
 
-            if ($pengguna->hasActiveLogin()) {
+            if ($pengguna->peran === 'siswa' && $pengguna->hasActiveLogin()) {
                 return ['status' => 'in_use'];
             }
 

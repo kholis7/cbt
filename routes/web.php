@@ -222,7 +222,6 @@ Route::middleware(['auth', 'peran:admin'])
                 Route::get('/{user}/edit', 'edit')->whereNumber('user')->name('pengguna.edit');
                 Route::put('/{user}', 'update')->whereNumber('user')->name('pengguna.update');
                 Route::delete('/{user}', 'destroy')->whereNumber('user')->name('pengguna.destroy');
-                Route::post('/{user}/akhiri-login', 'endLogin')->whereNumber('user')->name('pengguna.end-login');
             });
 
         Route::prefix('import')

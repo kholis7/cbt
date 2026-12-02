@@ -265,6 +265,11 @@ class CetakUjianTest extends TestCase
         $third = $this->createStudent('siswa-c-jadwal', $this->room, ['kelas_id' => $otherClass->id]);
         $this->bank->kelas()->attach($this->class);
 
+        $sameDay = $this->schedule->replicate();
+        $sameDay->waktu_mulai = $this->schedule->waktu_selesai->copy()->addMinutes(30);
+        $sameDay->waktu_selesai = $sameDay->waktu_mulai->copy()->addHour();
+        $sameDay->save();
+
         foreach (range(1, 8) as $day) {
             $schedule = $this->schedule->replicate();
             $schedule->waktu_mulai = $this->schedule->waktu_mulai->copy()->addDays($day);
@@ -282,13 +287,21 @@ class CetakUjianTest extends TestCase
         $response = $this->get(route('portal.print.schedule-cards', ['tampilkan' => 1]))
             ->assertOk()
             ->assertViewHas('students', fn ($students) => $students->modelKeys() === $expectedIds)
-            ->assertViewHas('classSchedules', fn ($schedules) => $schedules->get($this->class->id)->count() === 9
+            ->assertViewHas('classSchedules', fn ($schedules) => $schedules->get($this->class->id)->count() === 10
                 && ! $schedules->has($otherClass->id))
             ->assertSeeInOrder(['Tanggal', 'Mata Pelajaran', 'Waktu', 'Matematika'])
             ->assertSee('Belum ada jadwal ujian untuk kelas ini.')
             ->assertDontSee('kata-sandi-kartu-uji');
 
+        $response->assertSee('font-family: Cambria, Georgia, serif; font-size: 11px;', false);
         $this->assertSame(2, substr_count($response->getContent(), 'class="schedule-tables split"'));
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $rows = $xpath->query('(//article[contains(@class, "schedule-card")])[1]//tbody/tr');
+        $this->assertSame($this->schedule->waktu_mulai->format('d/m/y'), $rows->item(0)->childNodes[1]->textContent);
+        $this->assertSame('', $rows->item(1)->childNodes[1]->textContent);
+        $this->assertSame('- Matematika', $rows->item(1)->childNodes[3]->textContent);
     }
 
     public function test_seating_chart_keeps_classes_in_alternating_columns_and_separates_room_and_session(): void

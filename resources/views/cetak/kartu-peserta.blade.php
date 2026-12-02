@@ -26,7 +26,7 @@
         .screen-wrap .schedule-card .schedule-tables { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1mm; }
         .screen-wrap .schedule-card .schedule-tables.split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .screen-wrap .schedule-card table { table-layout: fixed; }
-        .screen-wrap .schedule-card th, .screen-wrap .schedule-card td { padding: .17em .22em; border: .5px solid #94a3b8; overflow-wrap: anywhere; }
+        .screen-wrap .schedule-card th, .screen-wrap .schedule-card td { padding: .17em .22em; border: .25px solid #cbd5e1; overflow-wrap: anywhere; }
         .screen-wrap .schedule-card th:nth-child(2) { width: 32%; }
         .screen-wrap .schedule-card th { text-align: center; font-weight: bold; }
         .screen-wrap .schedule-card td { text-align: left; font-weight: normal; }

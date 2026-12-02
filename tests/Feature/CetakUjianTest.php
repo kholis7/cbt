@@ -348,9 +348,9 @@ class CetakUjianTest extends TestCase
             ->get(route('portal.print.cards', ['tampilkan' => 1]))
             ->assertOk()
             ->assertSee('size: A4 portrait; margin: 10mm;', false)
-            ->assertSee('grid-template-columns: repeat(2, 95mm);', false)
+            ->assertSee('grid-template-columns: repeat(2, 93mm);', false)
             ->assertSee('grid-auto-rows: 70mm;', false)
-            ->assertSee('gap: 12mm 0;', false);
+            ->assertSee('gap: 12mm 4mm;', false);
         $document = new \DOMDocument;
         @$document->loadHTML($response->getContent());
         $xpath = new \DOMXPath($document);

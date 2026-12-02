@@ -21,7 +21,7 @@
         .screen-wrap .participant-cards .card-signature { min-width: 150px; margin-top: auto; padding-top: 4px; line-height: 1.3; }
         .screen-wrap .participant-cards .signature-image { height: 44px; width: auto; max-width: 130px; }
         .screen-wrap .participant-cards .card-signature-space { display: grid; height: 44px; place-items: center; color: #475569; }
-        .screen-wrap .participant-cards .schedule-card { width: min(100%, 95mm); height: 70mm; padding: 3mm; gap: 1mm; border-radius: 0; font-size: 9px; line-height: 1.1; }
+        .screen-wrap .participant-cards .schedule-card { width: min(100%, 93mm); height: 70mm; padding: 3mm; gap: 1mm; border-radius: 0; font-size: 9px; line-height: 1.1; }
         .screen-wrap .schedule-card h3 { margin: 0; font-size: 11px; text-align: center; font-weight: bold; }
         .screen-wrap .schedule-card .schedule-tables { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1mm; }
         .screen-wrap .schedule-card .schedule-tables.split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -38,10 +38,10 @@
             .screen-wrap .participant-class:last-child { break-after: auto; }
             .screen-wrap .participant-sheet {
                 display: grid;
-                grid-template-columns: repeat(2, 95mm);
+                grid-template-columns: repeat(2, 93mm);
                 grid-auto-rows: 70mm;
                 justify-content: center;
-                gap: 12mm 0;
+                gap: 12mm 4mm;
                 break-inside: avoid;
                 break-after: page;
             }
@@ -49,9 +49,9 @@
             .screen-wrap .schedule-cards .student-card { direction: ltr; }
             .screen-wrap .participant-sheet:last-child { break-after: auto; }
             .screen-wrap .participant-cards .participant-sheet .student-card {
-                width: 95mm;
+                width: 93mm;
                 height: 70mm;
-                max-width: 95mm;
+                max-width: 93mm;
                 margin: 0;
                 padding: 3mm;
                 gap: 2mm;

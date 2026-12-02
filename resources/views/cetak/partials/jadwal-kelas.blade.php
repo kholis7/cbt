@@ -1,5 +1,5 @@
 <article class="student-card schedule-card">
-    <h3>JADWAL UJIAN &middot; {{ $student->kelas?->nama ?? 'Tanpa Kelas' }}</h3>
+    <h3 class="schedule-watermark">JADWAL UJIAN &middot; {{ $student->kelas?->nama ?? 'Tanpa Kelas' }}</h3>
     @if ($entries->isEmpty())
         <p>Belum ada jadwal ujian untuk kelas ini.</p>
     @else

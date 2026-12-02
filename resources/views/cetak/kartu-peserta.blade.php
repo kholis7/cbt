@@ -22,8 +22,8 @@
         .screen-wrap .participant-cards .signature-image { height: 44px; width: auto; max-width: 130px; }
         .screen-wrap .participant-cards .card-signature-space { display: grid; height: 44px; place-items: center; color: #475569; }
         .screen-wrap .participant-cards .schedule-card { width: min(100%, 93mm); height: 70mm; padding: 3mm; gap: 1mm; border-radius: 0; font-family: Cambria, Georgia, serif; font-size: 10px; line-height: 1.1; }
-        .screen-wrap .schedule-card h3 { margin: 0; font-size: 10px; text-align: center; font-weight: bold; }
-        .screen-wrap .schedule-card .schedule-tables { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1mm; }
+        .screen-wrap .schedule-watermark { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 3mm; color: #0f172a; opacity: .10; font-size: 16px; font-weight: bold; text-align: center; pointer-events: none; }
+        .screen-wrap .schedule-card .schedule-tables { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1mm; }
         .screen-wrap .schedule-card .schedule-tables.split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .screen-wrap .schedule-card table { table-layout: fixed; }
         .screen-wrap .schedule-card th, .screen-wrap .schedule-card td { padding: .17em .22em; border: .5px solid #94a3b8; overflow-wrap: anywhere; }

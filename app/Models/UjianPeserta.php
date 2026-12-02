@@ -9,6 +9,22 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class UjianPeserta extends Model
 {
+    public const RESET_PROGRESS = [
+        'mulai_pada' => null,
+        'selesai_pada' => null,
+        'soal_terpilih_json' => null,
+        'komposisi_nilai_json' => null,
+        'fokus_hilang_pada' => null,
+        'status' => 'Mengerjakan',
+        'jumlah_pelanggaran' => 0,
+        'jumlah_benar' => 0,
+        'jumlah_salah' => 0,
+        'nilai_otomatis' => null,
+        'nilai_esai' => null,
+        'nilai_akhir' => null,
+        'heartbeat_terakhir' => null,
+    ];
+
     protected $table = 'ujian_peserta';
 
     public function scopeCompletedForTeacher(Builder $query, int $teacherId): Builder

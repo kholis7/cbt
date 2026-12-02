@@ -588,14 +588,16 @@ class ButirSoalManagementTest extends TestCase
             'jadwal_id' => $jadwal->id,
             'siswa_id' => $siswa->id,
         ]);
-        $ujianPeserta->update(['mulai_pada' => now(), 'soal_terpilih_json' => [$question->id]]);
+        $ujianPeserta->update([
+            'status' => 'Selesai',
+            'mulai_pada' => now()->subMinute(),
+            'selesai_pada' => now(),
+            'soal_terpilih_json' => [$question->id],
+            'nilai_esai' => 75,
+            'nilai_akhir' => 75,
+        ]);
         $clearUrl = route('portal.question-banks.questions.destroy-all', $this->bank->id);
         $index = route('portal.question-banks.questions.index', $this->bank->id);
-        $this->actingAs($this->guru)->from($index)->delete($clearUrl, ['konfirmasi' => 1])
-            ->assertSessionHasErrors('hapus');
-        $this->assertModelExists($question);
-
-        $ujianPeserta->update(['mulai_pada' => null, 'soal_terpilih_json' => null]);
         JawabanPeserta::query()->create([
             'ujian_peserta_id' => $ujianPeserta->id,
             'butir_soal_id' => $question->id,
@@ -613,11 +615,24 @@ class ButirSoalManagementTest extends TestCase
         $this->delete(route('portal.question-banks.questions.destroy', [$this->bank->id, $question->id]))
             ->assertSessionHasErrors('hapus');
 
-        $this->delete($clearUrl, ['konfirmasi' => 1])->assertSessionHasErrors('hapus');
         $this->assertDatabaseHas('butir_soal', [
             'id' => $question->id,
             'rubrik_esai' => 'Rubrik awal.',
         ]);
+
+        $this->delete($clearUrl, ['konfirmasi' => 1])->assertRedirect($index)->assertSessionHasNoErrors();
+        $this->assertModelMissing($question);
+        $this->assertDatabaseMissing('jawaban_peserta', ['ujian_peserta_id' => $ujianPeserta->id]);
+        $this->assertDatabaseHas('ujian_peserta', [
+            'id' => $ujianPeserta->id,
+            'status' => 'Mengerjakan',
+            'mulai_pada' => null,
+            'selesai_pada' => null,
+            'soal_terpilih_json' => null,
+            'nilai_esai' => null,
+            'nilai_akhir' => null,
+        ]);
+        $this->assertModelExists($jadwal);
     }
 
     private function questionPayload(string $type): array

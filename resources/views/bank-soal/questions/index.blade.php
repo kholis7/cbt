@@ -74,7 +74,7 @@
                 <a data-print-question-sheet href="{{ route('portal.question-banks.questions.index', ['bankSoal' => $bank->id, 'cetak' => 1, 'jawaban' => 1]) }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold">Cetak dengan Jawaban</a>
             @endif
             @if ($bank->butir_soal_count > 0)
-                <form method="POST" action="{{ route('portal.question-banks.questions.destroy-all', $bank->id) }}" onsubmit="return confirm('Hapus seluruh {{ $bank->butir_soal_count }} soal dari bank ini secara permanen?')">
+                <form method="POST" action="{{ route('portal.question-banks.questions.destroy-all', $bank->id) }}" onsubmit="return confirm('Hapus seluruh {{ $bank->butir_soal_count }} soal dari bank ini secara permanen? Jawaban dan nilai ujian yang terkait juga akan dihapus.')">
                     @csrf
                     @method('DELETE')
                     <input type="hidden" name="konfirmasi" value="1">

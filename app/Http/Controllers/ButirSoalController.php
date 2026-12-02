@@ -6,9 +6,11 @@ use App\Exports\ButirSoalTemplateExport;
 use App\Models\BankSoal;
 use App\Models\ButirSoal;
 use App\Models\IdentitasSekolah;
+use App\Models\JawabanPeserta;
 use App\Models\JenisUjian;
 use App\Models\LogAktivitas;
 use App\Models\Pengguna;
+use App\Models\UjianPeserta;
 use App\Services\ButirSoalImportService;
 use DOMDocument;
 use DOMNode;
@@ -231,39 +233,46 @@ class ButirSoalController extends Controller
     {
         $request->validate(['konfirmasi' => ['required', 'accepted']]);
 
-        [$count, $imagePaths] = DB::transaction(function () use ($request, $bankSoal) {
+        [$count, $imagePaths, $resetCount] = DB::transaction(function () use ($request, $bankSoal) {
             $bank = $this->bankForUser($request->user(), $bankSoal)->lockForUpdate()->firstOrFail();
-            $questions = $bank->butirSoal()->lockForUpdate()->get(['id', 'gambar_soal_path', 'opsi_json']);
+            $questions = $bank->butirSoal()->get(['id', 'gambar_soal_path', 'opsi_json']);
             if ($questions->isEmpty()) {
-                return [0, []];
+                return [0, [], 0];
             }
 
-            $hasExamHistory = $bank->jadwalUjian()->whereHas('peserta', fn (Builder $query) => $query
-                ->where(fn (Builder $attempt) => $attempt->whereNotNull('mulai_pada')->orWhereNotNull('soal_terpilih_json')))
-                ->exists();
+            $attemptIds = UjianPeserta::query()
+                ->whereHas('jadwal', fn (Builder $schedule) => $schedule->where('bank_soal_id', $bank->id))
+                ->where(fn (Builder $attempt) => $attempt->whereNotNull('mulai_pada')
+                    ->orWhereNotNull('selesai_pada')
+                    ->orWhereNotNull('soal_terpilih_json')
+                    ->orWhereNotNull('nilai_otomatis')
+                    ->orWhereNotNull('nilai_esai')
+                    ->orWhereNotNull('nilai_akhir')
+                    ->orWhereHas('jawaban'))
+                ->orWhereHas('jawaban', fn (Builder $answers) => $answers->whereIntegerInRaw('butir_soal_id', $questions->modelKeys()))
+                ->orderBy('id')->lockForUpdate()->pluck('id');
 
-            if ($hasExamHistory || $bank->butirSoal()->whereHas('jawabanPeserta')->exists()) {
-                throw ValidationException::withMessages([
-                    'hapus' => 'Bank soal tidak dapat dikosongkan karena sudah digunakan dalam pengerjaan ujian.',
-                ]);
-            }
+            JawabanPeserta::query()->whereIntegerInRaw('ujian_peserta_id', $attemptIds)->delete();
+            $resetCount = UjianPeserta::query()->whereIntegerInRaw('id', $attemptIds)->update(UjianPeserta::RESET_PROGRESS);
 
             $imagePaths = $questions->flatMap(fn (ButirSoal $question) => $this->imagePaths($question, $bank->id))->all();
             $count = $bank->butirSoal()->whereIntegerInRaw('id', $questions->modelKeys())->delete();
 
             LogAktivitas::query()->create([
                 'aktor' => $request->user()->nama,
-                'aksi' => "Mengosongkan {$count} butir soal dari bank {$bank->kode_bank}",
+                'aksi' => "Mengosongkan {$count} butir soal dari bank {$bank->kode_bank} dan mereset {$resetCount} pengerjaan ujian",
                 'tipe' => 'warning',
             ]);
 
-            return [$count, $imagePaths];
+            return [$count, $imagePaths, $resetCount];
         });
 
         $this->deleteStoredImages($imagePaths);
 
         return redirect()->route('portal.question-banks.questions.index', $bankSoal)
-            ->with('status', $count ? "{$count} butir soal berhasil dihapus." : 'Bank soal sudah kosong.');
+            ->with('status', $count
+                ? "{$count} butir soal dihapus dan {$resetCount} pengerjaan ujian direset."
+                : 'Bank soal sudah kosong.');
     }
 
     private function formView(BankSoal $bank, ButirSoal $question): View

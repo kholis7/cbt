@@ -10,9 +10,9 @@
         .seating-room { margin-bottom: 2mm; text-align: center; font-weight: bold; }
         .seating-front { width: 28mm; padding: 1mm; border: 1px solid #374151; margin: 0 auto 2mm; text-align: center; font-weight: bold; }
         .screen-wrap .seating-grid { width: 100%; table-layout: fixed; }
-        .screen-wrap .seating-grid td { height: 25mm; padding: .5mm 2mm; border: 0; text-align: center; vertical-align: middle; overflow-wrap: anywhere; }
+        .screen-wrap .seating-grid td { height: 26mm; padding: 1.25mm 2mm; border: 0; text-align: center; vertical-align: middle; overflow-wrap: anywhere; }
         .seat-card { width: 24mm; max-width: 100%; margin: 0 auto; border: .5px solid #64748b; }
-        .seat-photo { display: grid; place-items: center; width: 15mm; max-width: 100%; height: 19mm; margin: 0 auto; overflow: hidden; color: #475569; }
+        .seat-photo { display: grid; place-items: center; width: 100%; height: 19mm; margin: 0 auto; overflow: hidden; color: #475569; }
         .seat-photo img { width: 100%; height: 100%; object-fit: cover; }
         .seat-number { display: block; padding: .3mm .5mm; border-top: .5px solid #64748b; font-size: 10px; }
         @media print {

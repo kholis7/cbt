@@ -21,8 +21,8 @@
         .screen-wrap .participant-cards .card-signature { min-width: 150px; margin-top: auto; padding-top: 4px; line-height: 1.3; }
         .screen-wrap .participant-cards .signature-image { height: 44px; width: auto; max-width: 130px; }
         .screen-wrap .participant-cards .card-signature-space { display: grid; height: 44px; place-items: center; color: #475569; }
-        .screen-wrap .participant-cards .schedule-card { width: min(100%, 93mm); height: 70mm; padding: 3mm; gap: 1mm; border-radius: 0; font-family: Cambria, Georgia, serif; font-size: 11px; line-height: 1.1; }
-        .screen-wrap .schedule-card h3 { margin: 0; font-size: 11px; text-align: center; font-weight: bold; }
+        .screen-wrap .participant-cards .schedule-card { width: min(100%, 93mm); height: 70mm; padding: 3mm; gap: 1mm; border-radius: 0; font-family: Cambria, Georgia, serif; font-size: 10px; line-height: 1.1; }
+        .screen-wrap .schedule-card h3 { margin: 0; font-size: 10px; text-align: center; font-weight: bold; }
         .screen-wrap .schedule-card .schedule-tables { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1mm; }
         .screen-wrap .schedule-card .schedule-tables.split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .screen-wrap .schedule-card table { table-layout: fixed; }
@@ -190,4 +190,28 @@
         </section>
     @endforeach
     </div>
+    @if ($mode === 'schedule')
+        <script>
+            (() => {
+                const alignScheduleEntries = () => {
+                    document.querySelectorAll('.schedule-day').forEach((day) => {
+                        const subjects = day.querySelectorAll('.schedule-subject');
+                        const times = day.querySelectorAll('.schedule-time');
+
+                        [...subjects, ...times].forEach((entry) => entry.style.minHeight = '');
+                        subjects.forEach((subject, index) => {
+                            const time = times[index];
+                            const height = Math.max(subject.getBoundingClientRect().height, time.getBoundingClientRect().height);
+                            subject.style.minHeight = time.style.minHeight = height + 'px';
+                        });
+                    });
+                };
+
+                window.addEventListener('resize', alignScheduleEntries);
+                window.addEventListener('beforeprint', alignScheduleEntries);
+                window.addEventListener('afterprint', alignScheduleEntries);
+                document.fonts.ready.then(alignScheduleEntries);
+            })();
+        </script>
+    @endif
 @endsection

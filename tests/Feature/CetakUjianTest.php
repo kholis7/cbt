@@ -313,7 +313,7 @@ class CetakUjianTest extends TestCase
         $otherRoom = Ruangan::create(['kode_ruang' => 'R-DENAH', 'nama_ruang' => 'Ruang Denah Dua']);
         $photo = 'foto-siswa/denah.png';
 
-        foreach (range(1, 3) as $number) {
+        foreach (range(1, 5) as $number) {
             $this->createStudent("denah-a-{$number}", $this->room, ['foto_path' => $photo]);
             $this->createStudent("denah-b-{$number}", $this->room, ['kelas_id' => $otherClass->id]);
         }
@@ -331,17 +331,25 @@ class CetakUjianTest extends TestCase
             'ruangan_id' => $this->room->id,
             'sesi_id' => $this->session->id,
         ]))->assertOk()
-            ->assertSeeInOrder([asset('storage/'.$photo), 'NIS-DENAH-A-1'])
+            ->assertSeeInOrder(['DENAH TEMPAT DUDUK PESERTA PTS', 'SMKS YAPIIM', 'TAHUN PELAJARAN 2026/2027', 'PENGAWAS', asset('storage/'.$photo), 'NIS-DENAH-A-1'])
+            ->assertDontSee('Depan Ruang')
             ->assertDontSee('NIS-DENAH-SESI-LAIN')
             ->assertDontSee('NIS-DENAH-RUANG-LAIN')
             ->assertDontSee('NIS-DENAH-NONAKTIF');
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $this->assertCount(6, $xpath->query('//table[@class="seating-grid"]//tr'));
+        $this->assertCount(42, $xpath->query('//table[@class="seating-grid"]//td'));
+        $this->assertCount(0, $xpath->query('//table[@class="seating-grid"]//th'));
 
         $charts = $response->viewData('charts');
         $this->assertCount(1, $charts);
         $rows = $charts->first()['rows'];
         $this->assertSame([
-            ['denah-a-1', 'denah-b-1', 'denah-a-2', 'denah-b-2'],
-            ['denah-a-3', 'denah-b-3', null, null],
+            ['denah-a-1', 'denah-b-1', 'denah-a-2', 'denah-b-2', 'denah-a-3', 'denah-b-3', 'denah-a-4'],
+            ['denah-a-5', 'denah-b-4', null, 'denah-b-5', null, null, null],
         ], array_map(fn ($row) => array_map(fn ($student) => $student?->no_peserta === null
             ? null
             : strtolower(substr($student->no_peserta, 4)), $row), $rows));

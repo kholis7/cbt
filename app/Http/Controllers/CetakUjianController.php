@@ -171,32 +171,34 @@ class CetakUjianController extends Controller
             ->get(['id', 'nama', 'no_peserta', 'foto_path', 'kelas_id', 'ruangan_id', 'sesi_id']) : collect();
 
         $charts = $students->groupBy(['ruangan_id', 'sesi_id'])->flatMap(fn ($bySession) => $bySession->values()
-            ->map(function ($participants) {
-                $classes = $participants->groupBy('kelas_id')->values();
-                $columnCount = max(4, $classes->count());
-                $columns = array_fill(0, $columnCount, []);
-
-                foreach ($classes as $classIndex => $classStudents) {
-                    $lanes = range($classIndex, $columnCount - 1, $classes->count());
-                    foreach ($classStudents->values() as $index => $student) {
-                        $columns[$lanes[$index % count($lanes)]][] = $student;
-                    }
-                }
-
+            ->flatMap(function ($participants) {
                 $participant = $participants->first();
 
-                return [
-                    'room' => $participant->ruangan->nama_ruang,
-                    'session' => $participant->sesi->nama_sesi,
-                    'rows' => array_map(fn (int $row) => array_map(
-                        fn (array $column) => $column[$row] ?? null,
-                        $columns,
-                    ), range(0, max(array_map('count', $columns)) - 1)),
-                ];
+                return $participants->groupBy('kelas_id')->values()->chunk(7)->map(function ($classes) use ($participant) {
+                    $columns = array_fill(0, 7, []);
+
+                    foreach ($classes->values() as $classIndex => $classStudents) {
+                        $lanes = range($classIndex, 6, $classes->count());
+                        foreach ($classStudents->values() as $index => $student) {
+                            $columns[$lanes[$index % count($lanes)]][] = $student;
+                        }
+                    }
+
+                    return [
+                        'room' => $participant->ruangan->nama_ruang,
+                        'session' => $participant->sesi->nama_sesi,
+                        'rows' => array_map(fn (int $row) => array_map(
+                            fn (array $column) => $column[$row] ?? null,
+                            $columns,
+                        ), range(0, max(array_map('count', $columns)) - 1)),
+                    ];
+                });
             }));
 
         return view('cetak.denah-tempat-duduk', [
             'charts' => $charts,
+            'identity' => IdentitasSekolah::query()->first(['nama_sekolah', 'tahun_ajaran']),
+            'activeExamType' => JenisUjian::query()->where('status_aktif', true)->first(['nama']),
             'applied' => $applied,
             'roomId' => $roomId,
             'sessionId' => $sessionId,

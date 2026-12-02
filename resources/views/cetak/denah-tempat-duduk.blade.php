@@ -5,21 +5,19 @@
 @push('head')
     <style>
         .screen-wrap .seating-chart { padding: 16px; }
-        .seating-heading { margin-bottom: 12px; text-align: center; }
-        .seating-heading h2 { font-size: 17px; font-weight: bold; }
-        .seating-front { padding: 4px; border: 1px solid #374151; margin-bottom: 8px; text-align: center; font-weight: bold; }
-        .screen-wrap .seating-grid { table-layout: fixed; }
-        .screen-wrap .seating-grid th { width: 9mm; padding: 4px; text-align: center; vertical-align: middle; }
-        .screen-wrap .seating-grid td { padding: 1.5mm; text-align: center; vertical-align: middle; overflow-wrap: anywhere; }
-        .seat-photo { display: grid; place-items: center; width: 12mm; max-width: 100%; height: 15mm; margin: 0 auto 1mm; border: 1px solid #9ca3af; overflow: hidden; color: #475569; }
+        .seating-heading { margin-bottom: 2mm; padding-bottom: 2mm; border-bottom: 1px solid #111827; text-align: center; line-height: 1.15; font-weight: bold; }
+        .seating-heading h2 { font-size: 16px; }
+        .seating-room { margin-bottom: 2mm; text-align: center; font-weight: bold; }
+        .seating-front { width: 28mm; padding: 1mm; border: 1px solid #374151; margin: 0 auto 2mm; text-align: center; font-weight: bold; }
+        .screen-wrap .seating-grid { width: 100%; table-layout: fixed; }
+        .screen-wrap .seating-grid td { height: 24mm; padding: 0.5mm; border: 0; text-align: center; vertical-align: middle; overflow-wrap: anywhere; }
+        .seat-photo { display: grid; place-items: center; width: 15mm; max-width: 100%; height: 19mm; margin: 0 auto .5mm; overflow: hidden; color: #475569; }
         .seat-photo img { width: 100%; height: 100%; object-fit: cover; }
         .seat-number { display: block; font-size: 10px; }
         @media print {
-            @page seating-a4 { size: A4 landscape; margin: 8mm; }
+            @page seating-a4 { size: A4 landscape; margin: 10mm; }
             body { page: seating-a4; }
             .screen-wrap .seating-chart { padding: 0; }
-            .seating-heading { margin-bottom: 3mm; }
-            .seating-front { margin-bottom: 2mm; }
         }
     </style>
 @endpush
@@ -57,18 +55,20 @@
     @endif
 
     @foreach ($charts as $chart)
-        @foreach (array_chunk($chart['rows'], 6) as $page => $rows)
+        @foreach (array_chunk($chart['rows'], 6) as $rows)
             <section class="paper seating-chart print-page-break">
                 <header class="seating-heading">
-                    <h2>Denah Tempat Duduk</h2>
-                    <p>{{ $chart['room'] }} &middot; {{ $chart['session'] }}</p>
+                    <h2>DENAH TEMPAT DUDUK PESERTA {{ mb_strtoupper($activeExamType?->nama ?: 'UJIAN SEKOLAH') }}</h2>
+                    <p>{{ mb_strtoupper($identity?->nama_sekolah ?: 'SMKS YAPIIM INDRAMAYU') }}</p>
+                    <p>TAHUN PELAJARAN {{ $identity?->tahun_ajaran ?: '-' }}</p>
+                    <p>{{ mb_strtoupper($chart['session']) }}</p>
                 </header>
-                <p class="seating-front">Depan Ruang</p>
+                <p class="seating-room">{{ $chart['room'] }}</p>
+                <p class="seating-front">PENGAWAS</p>
                 <table class="seating-grid" aria-label="Denah {{ $chart['room'] }}, {{ $chart['session'] }}">
                     <tbody>
-                        @foreach ($rows as $row)
+                        @foreach (array_pad($rows, 6, array_fill(0, 7, null)) as $row)
                             <tr>
-                                <th scope="row">{{ $page * 6 + $loop->iteration }}</th>
                                 @foreach ($row as $student)
                                     <td>
                                         @if ($student)

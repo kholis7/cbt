@@ -11,15 +11,15 @@
             @foreach ($days->split($split ? 2 : 1) as $column)
                 <table>
                     <thead>
-                        <tr><th>MATA PELAJARAN</th><th>WAKTU</th></tr>
+                        <tr><th>TANGGAL</th><th>MATA PELAJARAN</th><th>WAKTU</th></tr>
                     </thead>
                     <tbody>
                         @foreach ($column as $day)
-                            <tr class="schedule-day">
-                                <td colspan="2">TANGGAL : {{ $day->first()->waktu_mulai->format('d/m/y') }}</td>
-                            </tr>
                             @foreach ($day as $entry)
                                 <tr>
+                                    @if ($loop->first)
+                                        <td rowspan="{{ $day->count() }}">{{ $entry->waktu_mulai->format('d/m/y') }}</td>
+                                    @endif
                                     <td>- {{ $entry->bankSoal->mataPelajaran->nama_mapel }}</td>
                                     <td>{{ $entry->waktu_mulai->format('H.i') }}&ndash;{{ $entry->waktu_selesai->format('H.i') }}</td>
                                 </tr>

@@ -30,6 +30,7 @@
         .screen-wrap .schedule-card th:nth-child(2) { width: 32%; }
         .screen-wrap .schedule-card th { text-align: center; font-weight: bold; }
         .screen-wrap .schedule-card td { text-align: left; font-weight: normal; }
+        .screen-wrap .schedule-card .schedule-day td { background-color: #dbeafe; text-align: center; }
         @media print {
             @page participant-a4 { size: A4 portrait; margin: 10mm; }
             body { page: participant-a4; }

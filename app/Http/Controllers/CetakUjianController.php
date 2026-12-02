@@ -136,6 +136,77 @@ class CetakUjianController extends Controller
 
     public function cards(Request $request): Response
     {
+        return $this->renderCards($request, 'participant');
+    }
+
+    public function loginCards(Request $request): Response
+    {
+        return $this->renderCards($request, 'login');
+    }
+
+    public function scheduleCards(Request $request): Response
+    {
+        return $this->renderCards($request, 'schedule');
+    }
+
+    public function seatingChart(Request $request): View
+    {
+        $validated = $request->validate([
+            'ruangan_id' => ['nullable', 'integer', Rule::exists('ruangan', 'id')],
+            'sesi_id' => ['nullable', 'integer', Rule::exists('sesi_ujian', 'id')],
+        ]);
+        $roomId = (int) ($validated['ruangan_id'] ?? 0);
+        $sessionId = (int) ($validated['sesi_id'] ?? 0);
+        $applied = $request->boolean('tampilkan') || $request->anyFilled(['ruangan_id', 'sesi_id']);
+        $students = $applied ? Pengguna::query()
+            ->where('peran', 'siswa')
+            ->where('status_aktif', 'Aktif')
+            ->whereNotNull('ruangan_id')
+            ->whereNotNull('sesi_id')
+            ->when($roomId, fn (Builder $query) => $query->where('ruangan_id', $roomId))
+            ->when($sessionId, fn (Builder $query) => $query->where('sesi_id', $sessionId))
+            ->with(['ruangan:id,nama_ruang', 'sesi:id,nama_sesi'])
+            ->orderBy('ruangan_id')->orderBy('sesi_id')->orderBy('kelas_id')
+            ->orderBy('no_peserta')->orderBy('id')
+            ->get(['id', 'nama', 'no_peserta', 'foto_path', 'kelas_id', 'ruangan_id', 'sesi_id']) : collect();
+
+        $charts = $students->groupBy(['ruangan_id', 'sesi_id'])->flatMap(fn ($bySession) => $bySession->values()
+            ->map(function ($participants) {
+                $classes = $participants->groupBy('kelas_id')->values();
+                $columnCount = max(4, $classes->count());
+                $columns = array_fill(0, $columnCount, []);
+
+                foreach ($classes as $classIndex => $classStudents) {
+                    $lanes = range($classIndex, $columnCount - 1, $classes->count());
+                    foreach ($classStudents->values() as $index => $student) {
+                        $columns[$lanes[$index % count($lanes)]][] = $student;
+                    }
+                }
+
+                $participant = $participants->first();
+
+                return [
+                    'room' => $participant->ruangan->nama_ruang,
+                    'session' => $participant->sesi->nama_sesi,
+                    'rows' => array_map(fn (int $row) => array_map(
+                        fn (array $column) => $column[$row] ?? null,
+                        $columns,
+                    ), range(0, max(array_map('count', $columns)) - 1)),
+                ];
+            }));
+
+        return view('cetak.denah-tempat-duduk', [
+            'charts' => $charts,
+            'applied' => $applied,
+            'roomId' => $roomId,
+            'sessionId' => $sessionId,
+            'rooms' => Ruangan::query()->orderBy('nama_ruang')->get(['id', 'nama_ruang']),
+            'sessions' => SesiUjian::query()->orderBy('nama_sesi')->get(['id', 'nama_sesi']),
+        ]);
+    }
+
+    private function renderCards(Request $request, string $mode): Response
+    {
         $filters = $request->validate([
             'kelas_id' => ['nullable', 'integer', Rule::exists('kelas', 'id')],
             'ruangan_id' => ['nullable', 'integer', Rule::exists('ruangan', 'id')],
@@ -156,7 +227,32 @@ class CetakUjianController extends Controller
             ->with(['level', 'kelas', 'kejuruan', 'ruangan', 'sesi'])
             ->orderBy('kelas_id')
             ->orderBy('nama')
+            ->orderBy('id')
             ->get() : collect();
+
+        $activeExamType = JenisUjian::query()->where('status_aktif', true)->orderBy('nama')->first();
+        $classSchedules = collect();
+        $classIds = $students->pluck('kelas_id')->filter()->unique();
+        if ($mode === 'schedule' && $classIds->isNotEmpty()) {
+            $targetClasses = fn ($query) => $query->whereIn('kelas.id', $classIds);
+            $schedules = JadwalUjian::query()->where('status_aktif', true)
+                ->when($activeExamType, fn ($query) => $query->where('jenis_ujian_id', $activeExamType->id))
+                ->whereHas('bankSoal.kelas', $targetClasses)
+                ->with(['bankSoal.mataPelajaran', 'bankSoal.kelas' => $targetClasses])
+                ->orderBy('waktu_mulai')->orderBy('id')->get();
+
+            foreach ($schedules as $schedule) {
+                foreach ($schedule->bankSoal->kelas as $class) {
+                    $classSchedules->getOrPut($class->id, collect())->push($schedule);
+                }
+            }
+
+            $classSchedules = $classSchedules->map(fn ($schedules) => $schedules->unique(fn ($schedule) => [
+                $schedule->bankSoal->mapel_id,
+                $schedule->waktu_mulai->toDateTimeString(),
+                $schedule->waktu_selesai->toDateTimeString(),
+            ])->values());
+        }
 
         return response()->view('cetak.kartu-peserta', [
             'students' => $students,
@@ -166,7 +262,14 @@ class CetakUjianController extends Controller
             'rooms' => Ruangan::query()->orderBy('nama_ruang')->get(['id', 'nama_ruang']),
             'sessions' => SesiUjian::query()->orderBy('nama_sesi')->get(['id', 'nama_sesi']),
             'identity' => IdentitasSekolah::query()->first(),
-            'activeExamType' => JenisUjian::query()->where('status_aktif', true)->orderBy('nama')->first(),
+            'activeExamType' => $activeExamType,
+            'classSchedules' => $classSchedules,
+            'mode' => $mode,
+            'title' => match ($mode) {
+                'login' => 'Cetak Kartu Login',
+                'schedule' => 'Cetak Jadwal',
+                default => 'Cetak Kartu Peserta Ujian',
+            },
         ])->header('Cache-Control', 'no-store, private');
     }
 

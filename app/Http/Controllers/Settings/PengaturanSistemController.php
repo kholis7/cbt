@@ -17,6 +17,7 @@ class PengaturanSistemController extends Controller
 
     private const DEFAULTS = [
         'batas_fokus_detik' => 10,
+        'minimal_selesai_menit' => 0,
         'durasi_token_menit' => 15,
         'maks_gagal_login' => 5,
         'provider_ai' => 'Gemini 2.5 Pro',
@@ -34,6 +35,7 @@ class PengaturanSistemController extends Controller
     {
         $data = $request->validate([
             'batas_fokus_detik' => ['required', 'integer', 'min:1', 'max:65535'],
+            'minimal_selesai_menit' => ['required', 'integer', 'min:0', 'max:65535'],
             'durasi_token_menit' => ['required', 'integer', 'min:1', 'max:65535'],
             'maks_gagal_login' => ['required', 'integer', 'min:1', 'max:65535'],
             'provider_ai' => ['required', Rule::in([

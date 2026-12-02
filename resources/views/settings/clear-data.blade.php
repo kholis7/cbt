@@ -3,8 +3,8 @@
 @section('title', 'Kosongkan Data')
 
 @section('content')
-    <section class="mx-auto max-w-3xl rounded-2xl border border-red-200 bg-white p-6 shadow-sm sm:p-8">
-        <h2 class="text-lg font-bold">Kosongkan Data</h2>
+    <section class="mx-auto max-w-5xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <h2 class="text-xl font-bold">Kosongkan Data</h2>
         <p class="mt-2 text-sm text-slate-600">Pilih satu atau beberapa kategori. Buat cadangan sebelum melanjutkan. Akun Admin dan bank soal tetap dilindungi. Kategori yang masih dirujuk akan membatalkan seluruh pilihan, kecuali riwayat siswa yang Anda izinkan untuk ikut dihapus.</p>
         <ul class="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
             <li><strong>Jadwal Ujian</strong> menghapus semua jadwal beserta pendaftaran, jawaban, dan nilai pesertanya.</li>

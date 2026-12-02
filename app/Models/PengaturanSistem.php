@@ -10,6 +10,7 @@ class PengaturanSistem extends Model
 
     protected $fillable = [
         'batas_fokus_detik',
+        'minimal_selesai_menit',
         'durasi_token_menit',
         'maks_gagal_login',
         'provider_ai',
@@ -19,6 +20,7 @@ class PengaturanSistem extends Model
     {
         return [
             'batas_fokus_detik' => 'integer',
+            'minimal_selesai_menit' => 'integer',
             'durasi_token_menit' => 'integer',
             'maks_gagal_login' => 'integer',
         ];

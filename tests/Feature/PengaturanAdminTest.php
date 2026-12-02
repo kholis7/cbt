@@ -42,6 +42,7 @@ class PengaturanAdminTest extends TestCase
 
         $this->put(route('portal.settings.system.update'), [
             'batas_fokus_detik' => 12,
+            'minimal_selesai_menit' => 45,
             'durasi_token_menit' => 20,
             'maks_gagal_login' => 4,
             'provider_ai' => 'OpenAI GPT-4o',
@@ -52,6 +53,7 @@ class PengaturanAdminTest extends TestCase
         $this->assertDatabaseHas('pengaturan_sistem', [
             'id' => 1,
             'batas_fokus_detik' => 12,
+            'minimal_selesai_menit' => 45,
             'durasi_token_menit' => 20,
             'maks_gagal_login' => 4,
             'provider_ai' => 'OpenAI GPT-4o',
@@ -68,11 +70,12 @@ class PengaturanAdminTest extends TestCase
         $this->from(route('portal.settings.system.edit'))
             ->put(route('portal.settings.system.update'), [
                 'batas_fokus_detik' => 0,
+                'minimal_selesai_menit' => -1,
                 'durasi_token_menit' => 20,
                 'maks_gagal_login' => 4,
                 'provider_ai' => 'Provider Tidak Terdaftar',
             ])
-            ->assertSessionHasErrors(['batas_fokus_detik', 'provider_ai']);
+            ->assertSessionHasErrors(['batas_fokus_detik', 'minimal_selesai_menit', 'provider_ai']);
 
         $this->assertDatabaseCount('pengaturan_sistem', 0);
     }

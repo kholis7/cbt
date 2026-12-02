@@ -52,6 +52,11 @@ class Pengguna extends Authenticatable
         ];
     }
 
+    public function hasActiveLogin(): bool
+    {
+        return $this->active_login_token !== null && $this->active_login_expires_at?->isFuture() === true;
+    }
+
     public function level(): BelongsTo
     {
         return $this->belongsTo(Level::class, 'level_id');

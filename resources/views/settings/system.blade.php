@@ -9,7 +9,7 @@
         </div>
     @endif
 
-    <form action="{{ route('portal.settings.system.update') }}" method="POST" class="mx-auto max-w-3xl space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+    <form action="{{ route('portal.settings.system.update') }}" method="POST" class="mx-auto max-w-5xl space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         @csrf
         @method('PUT')
         <div>
@@ -24,6 +24,14 @@
                     value="{{ old('batas_fokus_detik', $pengaturan->batas_fokus_detik) }}"
                     class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20">
                 @error('batas_fokus_detik')<p class="mt-1 text-sm text-red-700">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label for="minimal_selesai_menit" class="mb-1.5 block text-sm font-semibold">Waktu Minimal Pengerjaan Bawaan (menit)</label>
+                <input id="minimal_selesai_menit" name="minimal_selesai_menit" type="number" min="0" max="65535" required
+                    value="{{ old('minimal_selesai_menit', $pengaturan->minimal_selesai_menit) }}"
+                    class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20">
+                <p class="mt-1 text-sm text-slate-500">Untuk jadwal baru. Isi 0 jika tanpa batas minimum.</p>
+                @error('minimal_selesai_menit')<p class="mt-1 text-sm text-red-700">{{ $message }}</p>@enderror
             </div>
             <div>
                 <label for="durasi_token_menit" class="mb-1.5 block text-sm font-semibold">Masa Berlaku Token (menit)</label>

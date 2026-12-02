@@ -107,7 +107,7 @@
     @endif
 
     @php($schoolName = $identity?->nama_sekolah ?: 'SMKS YAPIIM INDRAMAYU')
-    @foreach ($sheets as ['schedule' => $schedule, 'participants' => $participants, 'roomName' => $roomName, 'className' => $className])
+    @foreach ($sheets as ['schedule' => $schedule, 'participants' => $participants, 'roomName' => $roomName])
         <section class="paper attendance-sheet print-page-break">
             <header class="document-header">
                 <div class="school-logo">
@@ -145,7 +145,6 @@
                     <tbody>
                         <tr><td>NAMA SEKOLAH</td><td>:</td><td><strong>{{ mb_strtoupper($schoolName) }}</strong></td></tr>
                         <tr><td>RUANG</td><td>:</td><td>{{ $roomName ?? 'Belum ditentukan' }}</td></tr>
-                        <tr><td>KELAS</td><td>:</td><td>{{ $className ?? 'Belum ditentukan' }}</td></tr>
                         <tr><td>HARI/TANGGAL</td><td>:</td><td>{{ $schedule->waktu_mulai->translatedFormat('l, d F Y') }}</td></tr>
                         <tr><td>MATA PELAJARAN</td><td>:</td><td><strong>{{ $schedule->bankSoal->mataPelajaran->nama_mapel }}</strong></td></tr>
                     </tbody>

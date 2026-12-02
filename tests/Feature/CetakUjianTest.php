@@ -192,7 +192,7 @@ class CetakUjianTest extends TestCase
             $sheet['className'],
             $sheet['participants']->pluck('siswa_id')->all(),
         ])->all());
-        $response->assertSee('<tr><td>KELAS</td><td>:</td><td>X TKJ</td></tr>', false);
+        $response->assertDontSee('<tr><td>KELAS</td>', false);
     }
 
     public function test_minutes_and_grade_print_pages_render_schedule_participants_and_signatures(): void
@@ -229,7 +229,7 @@ class CetakUjianTest extends TestCase
 
     public function test_card_printing_filters_active_students_and_displays_school_identity_and_signature(): void
     {
-        $this->createStudent('siswa-kartu', $this->room);
+        $this->createStudent('siswa-kartu', $this->room, ['password_tampil' => 'kata-sandi-kartu-uji']);
         $this->createStudent('siswa-kartu-nonaktif', $this->room, ['status_aktif' => 'Tidak Aktif']);
 
         $this->actingAs($this->admin)
@@ -247,13 +247,93 @@ class CetakUjianTest extends TestCase
             ->assertSeeInOrder(['Logo contoh Tut Wuri Handayani', 'KARTU PESERTA', '<strong>PTS</strong>', 'SMKS YAPIIM', 'TAHUN PELAJARAN 2026/2027', 'Logo sekolah YP'], false)
             ->assertSee('NIS-SISWA-KARTU')
             ->assertSee($this->class->nama.' / '.$this->room->nama_ruang)
-            ->assertSeeInOrder(['No. Peserta', 'Nama Lengkap', 'Kelas / Ruang', 'Username', 'Diberikan terpisah', 'Kepala Sekolah'])
+            ->assertSeeInOrder(['No. Peserta', 'Nama Lengkap', 'Kelas / Ruang', 'Kepala Sekolah'])
+            ->assertDontSee('<td>Username</td>', false)
+            ->assertDontSee('<td>Password</td>', false)
+            ->assertDontSee('kata-sandi-kartu-uji')
             ->assertSee('Kepala Sekolah')
             ->assertDontSee('NIS-SISWA-KARTU-NONAKTIF')
             ->assertSee('Cetak Semua Kartu');
     }
 
-    public function test_card_printing_groups_eight_cards_per_a4_sheet_without_mixing_classes(): void
+    public function test_login_cards_and_schedule_backs_use_same_class_order_and_keep_credentials_separate(): void
+    {
+        $first = $this->createStudent('siswa-a-jadwal', $this->room, ['password_tampil' => 'kata-sandi-kartu-uji']);
+        $second = $this->createStudent('siswa-b-jadwal', $this->room);
+        $otherClass = $this->class->replicate();
+        $otherClass->fill(['kode' => 'XI-CETAK-JADWAL', 'nama' => 'Kelas Tanpa Jadwal'])->save();
+        $third = $this->createStudent('siswa-c-jadwal', $this->room, ['kelas_id' => $otherClass->id]);
+        $this->bank->kelas()->attach($this->class);
+
+        foreach (range(1, 8) as $day) {
+            $schedule = $this->schedule->replicate();
+            $schedule->waktu_mulai = $this->schedule->waktu_mulai->copy()->addDays($day);
+            $schedule->waktu_selesai = $this->schedule->waktu_selesai->copy()->addDays($day);
+            $schedule->save();
+        }
+
+        $expectedIds = [$first->id, $second->id, $third->id];
+        $this->actingAs($this->admin)->get(route('portal.print.login-cards', ['tampilkan' => 1]))
+            ->assertOk()
+            ->assertViewHas('students', fn ($students) => $students->modelKeys() === $expectedIds)
+            ->assertSee('KARTU LOGIN')
+            ->assertSeeInOrder(['Username', $first->username, 'Password', 'kata-sandi-kartu-uji']);
+
+        $response = $this->get(route('portal.print.schedule-cards', ['tampilkan' => 1]))
+            ->assertOk()
+            ->assertViewHas('students', fn ($students) => $students->modelKeys() === $expectedIds)
+            ->assertViewHas('classSchedules', fn ($schedules) => $schedules->get($this->class->id)->count() === 9
+                && ! $schedules->has($otherClass->id))
+            ->assertSeeInOrder(['Tanggal', 'Mata Pelajaran', 'Waktu', 'Matematika'])
+            ->assertSee('Belum ada jadwal ujian untuk kelas ini.')
+            ->assertDontSee('kata-sandi-kartu-uji');
+
+        $this->assertSame(2, substr_count($response->getContent(), 'class="schedule-tables split"'));
+    }
+
+    public function test_seating_chart_keeps_classes_in_alternating_columns_and_separates_room_and_session(): void
+    {
+        $otherClass = $this->class->replicate();
+        $otherClass->fill(['kode' => 'XI-DENAH', 'nama' => 'Kelas Denah Kedua'])->save();
+        $otherSession = SesiUjian::create(['kode_sesi' => 'S-DENAH', 'nama_sesi' => 'Sesi Denah Dua']);
+        $otherRoom = Ruangan::create(['kode_ruang' => 'R-DENAH', 'nama_ruang' => 'Ruang Denah Dua']);
+        $photo = 'foto-siswa/denah.png';
+
+        foreach (range(1, 3) as $number) {
+            $this->createStudent("denah-a-{$number}", $this->room, ['foto_path' => $photo]);
+            $this->createStudent("denah-b-{$number}", $this->room, ['kelas_id' => $otherClass->id]);
+        }
+        $this->createStudent('denah-sesi-lain', $this->room, ['sesi_id' => $otherSession->id]);
+        $this->createStudent('denah-ruang-lain', $otherRoom);
+        $this->createStudent('denah-nonaktif', $this->room, ['status_aktif' => 'Tidak Aktif']);
+
+        $url = route('portal.print.seating-chart');
+        $this->actingAs($this->bank->guru)->get($url)->assertForbidden();
+        $this->actingAs($this->admin)->get($url)->assertOk()->assertViewHas('charts', fn ($charts) => $charts->isEmpty());
+        $this->get(route('portal.print.seating-chart', ['tampilkan' => 1]))
+            ->assertOk()->assertViewHas('charts', fn ($charts) => $charts->count() === 3);
+
+        $response = $this->get(route('portal.print.seating-chart', [
+            'ruangan_id' => $this->room->id,
+            'sesi_id' => $this->session->id,
+        ]))->assertOk()
+            ->assertSeeInOrder([asset('storage/'.$photo), 'NIS-DENAH-A-1'])
+            ->assertDontSee('NIS-DENAH-SESI-LAIN')
+            ->assertDontSee('NIS-DENAH-RUANG-LAIN')
+            ->assertDontSee('NIS-DENAH-NONAKTIF');
+
+        $charts = $response->viewData('charts');
+        $this->assertCount(1, $charts);
+        $rows = $charts->first()['rows'];
+        $this->assertSame([
+            ['denah-a-1', 'denah-b-1', 'denah-a-2', 'denah-b-2'],
+            ['denah-a-3', 'denah-b-3', null, null],
+        ], array_map(fn ($row) => array_map(fn ($student) => $student?->no_peserta === null
+            ? null
+            : strtolower(substr($student->no_peserta, 4)), $row), $rows));
+    }
+
+    public function test_card_printing_groups_six_cards_per_a4_sheet_without_mixing_classes(): void
     {
         foreach (range(1, 9) as $number) {
             $this->createStudent("siswa-a4-{$number}", $this->room);
@@ -267,16 +347,17 @@ class CetakUjianTest extends TestCase
         $response = $this->actingAs($this->admin)
             ->get(route('portal.print.cards', ['tampilkan' => 1]))
             ->assertOk()
-            ->assertSee('size: A4 portrait;', false)
-            ->assertSee('grid-template-columns: repeat(2, 90mm);', false)
-            ->assertSee('grid-auto-rows: 60mm;', false);
+            ->assertSee('size: A4 portrait; margin: 10mm;', false)
+            ->assertSee('grid-template-columns: repeat(2, 95mm);', false)
+            ->assertSee('grid-auto-rows: 70mm;', false)
+            ->assertSee('gap: 12mm 0;', false);
         $document = new \DOMDocument;
         @$document->loadHTML($response->getContent());
         $xpath = new \DOMXPath($document);
         $sheets = $xpath->query('//div[@class="participant-sheet"]');
         $this->assertCount(3, $sheets);
-        $this->assertCount(8, $xpath->query('./article', $sheets->item(0)));
-        $this->assertCount(1, $xpath->query('./article', $sheets->item(1)));
+        $this->assertCount(6, $xpath->query('./article', $sheets->item(0)));
+        $this->assertCount(3, $xpath->query('./article', $sheets->item(1)));
         $this->assertCount(1, $xpath->query('./article', $sheets->item(2)));
         $this->assertStringContainsString('Kelas Cetak Kedua', $sheets->item(2)->parentNode->textContent);
     }

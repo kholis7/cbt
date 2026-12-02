@@ -53,7 +53,10 @@
                 ]],
                 ['type' => 'group', 'title' => 'Cetak', 'icon' => 'fa-print', 'open' => request()->routeIs('portal.print.*'), 'items' => [
                     ['label' => 'Cetak Daftar Hadir', 'icon' => 'fa-clipboard-list', 'href' => route('portal.print.attendance'), 'active' => request()->routeIs('portal.print.attendance')],
+                    ['label' => 'Cetak Kartu Login', 'icon' => 'fa-id-card', 'href' => route('portal.print.login-cards'), 'active' => request()->routeIs('portal.print.login-cards')],
                     ['label' => 'Cetak Kartu Peserta Ujian', 'icon' => 'fa-id-card', 'href' => route('portal.print.cards'), 'active' => request()->routeIs('portal.print.cards')],
+                    ['label' => 'Cetak Jadwal', 'icon' => 'fa-calendar-days', 'href' => route('portal.print.schedule-cards'), 'active' => request()->routeIs('portal.print.schedule-cards')],
+                    ['label' => 'Cetak Denah Tempat Duduk', 'icon' => 'fa-chair', 'href' => route('portal.print.seating-chart'), 'active' => request()->routeIs('portal.print.seating-chart')],
                 ]],
                 ['type' => 'item', 'label' => 'Pengumuman', 'icon' => 'fa-bullhorn', 'href' => route('portal.announcements.index'), 'active' => request()->routeIs('portal.announcements.*')],
                 ['type' => 'group', 'title' => 'Pengaturan', 'icon' => 'fa-gear', 'open' => request()->routeIs('portal.settings.*'), 'items' => [

@@ -77,7 +77,7 @@ class LoginController extends Controller
                 return ['status' => $gagalLogin >= $maxFailures ? 'locked' : 'invalid'];
             }
 
-            if ($pengguna->active_login_token && $pengguna->active_login_expires_at?->isFuture()) {
+            if ($pengguna->hasActiveLogin()) {
                 return ['status' => 'in_use'];
             }
 

@@ -68,8 +68,8 @@ class JadwalUjianController extends Controller
             'jenis_ujian_id' => $options['jenisUjian']->firstWhere('status_aktif', true)?->id,
             'sesi_id' => $sesiPertama?->id,
             'waktu_mulai' => now()->addDay()->startOfHour(),
-            'waktu_selesai' => now()->addDay()->startOfHour()->addHour(),
-            'minimal_selesai_menit' => 0,
+            'lama_menit' => 60,
+            'minimal_selesai_menit' => (int) (PengaturanSistem::query()->value('minimal_selesai_menit') ?? 0),
             'kkm' => 75,
             'acak_soal' => true,
             'acak_opsi' => true,
@@ -205,7 +205,7 @@ class JadwalUjianController extends Controller
             'sesi_id' => ['required', 'integer', 'exists:sesi_ujian,id'],
             'pengawas_id' => ['nullable', 'integer', 'exists:pengguna,id'],
             'waktu_mulai' => ['required', 'date'],
-            'waktu_selesai' => ['required', 'date', 'after:waktu_mulai'],
+            'lama_menit' => ['required', 'integer', 'min:1', 'max:65535'],
             'minimal_selesai_menit' => ['required', 'integer', 'min:0', 'max:65535'],
             'kkm' => ['required', 'numeric', 'min:0', 'max:100'],
             'acak_soal' => ['sometimes', 'boolean'],
@@ -218,13 +218,8 @@ class JadwalUjianController extends Controller
         ]);
 
         $mulai = Carbon::parse($data['waktu_mulai']);
-        $selesai = Carbon::parse($data['waktu_selesai']);
-        $durasiMenit = (int) $mulai->diffInMinutes($selesai);
-        if ($durasiMenit > 65535) {
-            throw ValidationException::withMessages([
-                'waktu_selesai' => 'Durasi jadwal tidak boleh lebih dari 65.535 menit.',
-            ]);
-        }
+        $durasiMenit = (int) $data['lama_menit'];
+        $selesai = $mulai->copy()->addMinutes($durasiMenit);
         if ((int) $data['minimal_selesai_menit'] > $durasiMenit) {
             throw ValidationException::withMessages([
                 'minimal_selesai_menit' => 'Waktu minimal pengerjaan tidak boleh melebihi durasi ujian.',
@@ -333,6 +328,9 @@ class JadwalUjianController extends Controller
                     $query->orWhere('id', $schedule->bank_soal_id);
                 }
             })
+            ->when($schedule === null, fn (Builder $query) => $query
+                ->withExists('jadwalUjian')
+                ->orderBy('jadwal_ujian_exists'))
             ->orderBy('kode_bank')
             ->get();
 

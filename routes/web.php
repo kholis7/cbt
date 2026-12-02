@@ -148,7 +148,10 @@ Route::middleware(['auth', 'peran:admin'])
         Route::get('/berita-acara', 'minutes')->name('minutes');
         Route::get('/nilai', 'grades')->name('grades');
         Route::get('/nilai/ekspor/{schedule}', 'exportGrades')->whereNumber('schedule')->name('grades.export');
+        Route::get('/kartu-login', 'loginCards')->name('login-cards');
         Route::get('/kartu-peserta', 'cards')->name('cards');
+        Route::get('/jadwal', 'scheduleCards')->name('schedule-cards');
+        Route::get('/denah-tempat-duduk', 'seatingChart')->name('seating-chart');
     });
 
 Route::middleware(['auth', 'peran:siswa'])
@@ -219,6 +222,7 @@ Route::middleware(['auth', 'peran:admin'])
                 Route::get('/{user}/edit', 'edit')->whereNumber('user')->name('pengguna.edit');
                 Route::put('/{user}', 'update')->whereNumber('user')->name('pengguna.update');
                 Route::delete('/{user}', 'destroy')->whereNumber('user')->name('pengguna.destroy');
+                Route::post('/{user}/akhiri-login', 'endLogin')->whereNumber('user')->name('pengguna.end-login');
             });
 
         Route::prefix('import')

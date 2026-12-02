@@ -1,6 +1,6 @@
 @extends('layouts.portal-print')
 
-@section('title', 'Cetak Kartu Peserta')
+@section('title', $title)
 
 @push('head')
     <style>
@@ -21,26 +21,37 @@
         .screen-wrap .participant-cards .card-signature { min-width: 150px; margin-top: auto; padding-top: 4px; line-height: 1.3; }
         .screen-wrap .participant-cards .signature-image { height: 44px; width: auto; max-width: 130px; }
         .screen-wrap .participant-cards .card-signature-space { display: grid; height: 44px; place-items: center; color: #475569; }
+        .screen-wrap .participant-cards .schedule-card { width: min(100%, 95mm); height: 70mm; padding: 3mm; gap: 1mm; border-radius: 0; font-size: 9px; line-height: 1.1; }
+        .screen-wrap .schedule-card h3 { margin: 0; font-size: 11px; text-align: center; font-weight: bold; }
+        .screen-wrap .schedule-card .schedule-tables { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1mm; }
+        .screen-wrap .schedule-card .schedule-tables.split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .screen-wrap .schedule-card table { table-layout: fixed; }
+        .screen-wrap .schedule-card th, .screen-wrap .schedule-card td { padding: .17em .22em; border-width: .2mm; overflow-wrap: anywhere; }
+        .screen-wrap .schedule-card th:nth-child(1) { width: 23%; }
+        .screen-wrap .schedule-card th:nth-child(3) { width: 29%; }
+        .screen-wrap .schedule-card .schedule-tables.split { font-size: .85em; }
         @media print {
-            @page participant-a4 { size: A4 portrait; margin: 5mm; }
+            @page participant-a4 { size: A4 portrait; margin: 10mm; }
             body { page: participant-a4; }
             .screen-wrap .participant-cards { display: block; }
             .screen-wrap .participant-class { display: block; break-after: page; }
             .screen-wrap .participant-class:last-child { break-after: auto; }
             .screen-wrap .participant-sheet {
                 display: grid;
-                grid-template-columns: repeat(2, 90mm);
-                grid-auto-rows: 60mm;
+                grid-template-columns: repeat(2, 95mm);
+                grid-auto-rows: 70mm;
                 justify-content: center;
-                gap: 2mm;
+                gap: 12mm 0;
                 break-inside: avoid;
                 break-after: page;
             }
+            .screen-wrap .schedule-cards .participant-sheet { direction: rtl; }
+            .screen-wrap .schedule-cards .student-card { direction: ltr; }
             .screen-wrap .participant-sheet:last-child { break-after: auto; }
             .screen-wrap .participant-cards .participant-sheet .student-card {
-                width: 90mm;
-                height: 60mm;
-                max-width: 90mm;
+                width: 95mm;
+                height: 70mm;
+                max-width: 95mm;
                 margin: 0;
                 padding: 3mm;
                 gap: 2mm;
@@ -60,9 +71,9 @@
 @endpush
 
 @section('print-content')
-    <form method="GET" action="{{ route('portal.print.cards') }}" class="toolbar no-print">
+    <form method="GET" action="{{ url()->current() }}" class="toolbar no-print">
         <input type="hidden" name="tampilkan" value="1">
-        <h1>Cetak Kartu Peserta Ujian</h1>
+        <h1>{{ $title }}</h1>
         <p>Klik Tampilkan Kartu untuk melihat hasil. Kosongkan filter untuk menampilkan seluruh siswa aktif.</p>
         <label>Kelas
             <select name="kelas_id">
@@ -96,18 +107,21 @@
     </form>
 
     @if (! $applied)
-        <div class="empty-state no-print">Klik Tampilkan Kartu untuk melihat kartu peserta.</div>
+        <div class="empty-state no-print">Klik Tampilkan Kartu untuk melihat hasil.</div>
     @elseif ($students->isEmpty())
         <div class="empty-state no-print">Tidak ada siswa aktif yang cocok dengan filter.</div>
     @endif
 
-    <div class="participant-cards">
+    <div @class(['participant-cards', 'schedule-cards' => $mode === 'schedule'])>
     @foreach ($students->groupBy('kelas_id') as $classStudents)
         <section class="participant-class">
             <h2 class="participant-class-title no-print">{{ $classStudents->first()->kelas?->nama ?? 'Tanpa Kelas' }}</h2>
-    @foreach ($classStudents->chunk(8) as $sheet)
+    @foreach ($classStudents->chunk(6) as $sheet)
         <div class="participant-sheet">
         @foreach ($sheet as $student)
+        @if ($mode === 'schedule')
+            @include('cetak.partials.jadwal-kelas', ['entries' => $classSchedules->get($student->kelas_id, collect())])
+        @else
         <article class="student-card">
             <header class="card-header">
                 <div class="school-logo">
@@ -123,7 +137,7 @@
                     @endif
                 </div>
                 <div class="card-header-text">
-                    <h2>KARTU PESERTA</h2>
+                    <h2>{{ $mode === 'login' ? 'KARTU LOGIN' : 'KARTU PESERTA' }}</h2>
                     <strong>{{ mb_strtoupper($activeExamType?->nama ?: 'UJIAN SEKOLAH') }}</strong>
                     <strong>{{ mb_strtoupper($identity?->nama_sekolah ?: 'SMKS YAPIIM INDRAMAYU') }}</strong>
                     <strong>TAHUN PELAJARAN {{ $identity?->tahun_ajaran ?: '-' }}</strong>
@@ -151,8 +165,10 @@
                         <tr><td>Nama Lengkap</td><td>:</td><td><strong class="participant-name" title="{{ $student->nama }}">{{ $student->nama }}</strong></td></tr>
                         <tr><td>Kelas / Ruang</td><td>:</td><td>{{ $student->kelas?->nama ?? '-' }} / {{ $student->ruangan?->nama_ruang ?? '-' }}</td></tr>
                         <tr><td>Sesi</td><td>:</td><td>{{ $student->sesi?->kode_sesi ?? '-' }}</td></tr>
+                        @if ($mode === 'login')
                         <tr><td>Username</td><td>:</td><td><strong>{{ $student->username }}</strong></td></tr>
                         <tr><td>Password</td><td>:</td><td>{{ $student->password_tampil ?? 'Diberikan terpisah' }}</td></tr>
+                        @endif
                     </tbody>
                 </table>
             </div>
@@ -166,10 +182,31 @@
                 <strong><u>{{ $identity?->nama_kepsek ?: '-' }}</u></strong>
             </div>
         </article>
+        @endif
         @endforeach
         </div>
     @endforeach
         </section>
     @endforeach
     </div>
+    @if ($mode === 'schedule')
+        <script>
+            (() => {
+                const fitSchedules = () => {
+                    document.querySelectorAll('.schedule-card').forEach((card) => {
+                        card.style.fontSize = '';
+                        let size = 9;
+                        while (card.scrollHeight > card.clientHeight && size > 4) {
+                            size -= 0.25;
+                            card.style.fontSize = size + 'px';
+                        }
+                    });
+                };
+                window.addEventListener('resize', fitSchedules);
+                window.addEventListener('beforeprint', fitSchedules);
+                window.addEventListener('afterprint', fitSchedules);
+                fitSchedules();
+            })();
+        </script>
+    @endif
 @endsection

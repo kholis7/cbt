@@ -121,7 +121,7 @@ class MasterDataImportTest extends TestCase
         $this->assertSame('kata-sandi-siswa', $siswa->password_tampil);
         $this->assertNotSame('kata-sandi-siswa', $siswa->getRawOriginal('password_tampil'));
         Storage::disk('public')->assertExists($siswa->foto_path);
-        $this->get(route('portal.print.cards', ['tampilkan' => 1]))
+        $this->get(route('portal.print.login-cards', ['tampilkan' => 1]))
             ->assertOk()->assertSee('kata-sandi-siswa')->assertSee($siswa->foto_path);
 
         $guru = Pengguna::query()->where('username', 'budi-guru')->firstOrFail();
@@ -186,7 +186,7 @@ class MasterDataImportTest extends TestCase
         $this->assertSame('baru.png', $student->foto_nama_file);
         $this->assertTrue(Hash::check('password-peserta', $student->password));
         $this->assertSame('password-peserta', $student->password_tampil);
-        $this->get(route('portal.print.cards', ['tampilkan' => 1]))->assertOk()->assertSee('password-peserta');
+        $this->get(route('portal.print.login-cards', ['tampilkan' => 1]))->assertOk()->assertSee('password-peserta');
         $this->post(route('portal.master-data.import.store'), ['file' => $file()])
             ->assertSessionHas('status_siswa', 'Data Siswa: 0 baru, 0 diperbarui, 1 dilewati.');
         $this->assertDatabaseCount('pengguna', 3);

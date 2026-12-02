@@ -109,6 +109,12 @@
                             <td class="whitespace-nowrap px-3 py-3">
                                 <div class="flex items-center gap-2">
                                     <a href="{{ route('portal.master-data.pengguna.edit', ['peran' => $peran, 'user' => $user->id]) }}" class="font-semibold text-blue-700 hover:underline">Edit</a>
+                                    @if (! $siswa && $user->peran === 'guru' && $user->hasActiveLogin())
+                                        <form action="{{ route('portal.master-data.pengguna.end-login', ['peran' => $peran, 'user' => $user->id]) }}" method="POST" onsubmit="return confirm('Akhiri sesi login guru ini?')">
+                                            @csrf
+                                            <button type="submit" class="font-semibold text-blue-700 hover:underline">Akhiri Sesi Login</button>
+                                        </form>
+                                    @endif
                                     <form action="{{ route('portal.master-data.pengguna.destroy', ['peran' => $peran, 'user' => $user->id]) }}" method="POST" onsubmit="return confirm('{{ $siswa ? 'Hapus siswa ini secara permanen, termasuk pendaftaran, jawaban, dan nilai ujiannya?' : 'Hapus data guru ini?' }}')">
                                         @csrf
                                         @method('DELETE')

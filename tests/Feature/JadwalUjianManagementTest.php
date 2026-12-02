@@ -116,7 +116,7 @@ class JadwalUjianManagementTest extends TestCase
             ->assertSee('Buat Jadwal Ujian')
             ->assertSee('BANK-JW');
 
-        $this->post(route('portal.schedules.store'), $this->schedulePayload())
+        $this->post(route('portal.schedules.store'), $this->schedulePayload(['waktu_selesai' => '2026-12-01T08:30']))
             ->assertRedirect(route('portal.schedules.index'))
             ->assertSessionHas('status');
 
@@ -125,6 +125,7 @@ class JadwalUjianManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Edit Jadwal Ujian');
         $this->assertSame(90, $schedule->lama_menit);
+        $this->assertSame('2026-12-01 09:30:00', $schedule->waktu_selesai->toDateTimeString());
         $this->assertSame(1, $schedule->peserta()->count());
         $this->assertDatabaseHas('ujian_peserta', [
             'jadwal_id' => $schedule->id,
@@ -134,6 +135,42 @@ class JadwalUjianManagementTest extends TestCase
         $this->assertDatabaseHas('log_aktivitas', ['aksi' => 'Membuat jadwal ujian BANK-JW', 'tipe' => 'success']);
     }
 
+    public function test_new_schedule_uses_system_minimum_and_allows_a_schedule_override(): void
+    {
+        $this->createStudent('siswa-minimal-jadwal', $this->kelas, $this->sesi);
+        $this->actingAs($this->admin)->put(route('portal.settings.system.update'), [
+            'batas_fokus_detik' => 10,
+            'minimal_selesai_menit' => 45,
+            'durasi_token_menit' => 15,
+            'maks_gagal_login' => 5,
+            'provider_ai' => 'Gemini 2.5 Pro',
+        ])->assertRedirect(route('portal.settings.system.edit'))->assertSessionHasNoErrors();
+
+        $this->get(route('portal.schedules.create'))->assertOk()
+            ->assertViewHas('schedule', fn (JadwalUjian $schedule) => $schedule->minimal_selesai_menit === 45);
+
+        $this->post(route('portal.schedules.store'), $this->schedulePayload([
+            'minimal_selesai_menit' => 25,
+        ]))->assertRedirect(route('portal.schedules.index'))->assertSessionHasNoErrors();
+        $schedule = JadwalUjian::query()->firstOrFail();
+        $this->get(route('portal.schedules.edit', $schedule))->assertOk()
+            ->assertViewHas('schedule', fn (JadwalUjian $schedule) => $schedule->minimal_selesai_menit === 25);
+        $this->assertDatabaseHas('pengaturan_sistem', ['id' => 1, 'minimal_selesai_menit' => 45]);
+    }
+
+    public function test_create_form_lists_already_scheduled_banks_last(): void
+    {
+        JadwalUjian::query()->create($this->schedulePayload(['waktu_selesai' => '2026-12-01T09:30']));
+        $newBank = $this->bank->replicate();
+        $newBank->kode_bank = 'Z-BANK-BELUM';
+        $newBank->save();
+
+        $this->actingAs($this->admin)->get(route('portal.schedules.create'))
+            ->assertOk()
+            ->assertSeeInOrder(['Z-BANK-BELUM', 'BANK-JW', 'Sudah dijadwalkan'])
+            ->assertSeeInOrder(['Waktu Mulai', 'Durasi (menit)', 'Waktu Selesai']);
+    }
+
     public function test_schedule_rejects_invalid_duration_but_allows_empty_bank(): void
     {
         $student = $this->createStudent('siswa-jadwal-invalid', $this->kelas, $this->sesi);
@@ -141,7 +178,7 @@ class JadwalUjianManagementTest extends TestCase
 
         $this->from(route('portal.schedules.create'))
             ->post(route('portal.schedules.store'), $this->schedulePayload([
-                'waktu_selesai' => '2026-12-01T08:30',
+                'lama_menit' => 30,
                 'minimal_selesai_menit' => 91,
             ]))
             ->assertRedirect(route('portal.schedules.create'))
@@ -161,7 +198,7 @@ class JadwalUjianManagementTest extends TestCase
     public function test_edit_keeps_started_participant_history_when_schedule_target_would_change(): void
     {
         $siswa = $this->createStudent('siswa-jadwal-sudah-mulai', $this->kelas, $this->sesi);
-        $schedule = JadwalUjian::query()->create($this->schedulePayload());
+        $schedule = JadwalUjian::query()->create($this->schedulePayload(['waktu_selesai' => '2026-12-01T09:30']));
         $participant = UjianPeserta::query()->create([
             'jadwal_id' => $schedule->id,
             'siswa_id' => $siswa->id,
@@ -205,7 +242,7 @@ class JadwalUjianManagementTest extends TestCase
     {
         $belumMulai = $this->createStudent('siswa-jadwal-belum-mulai', $this->kelas, $this->sesi);
         $sedangUjian = $this->createStudent('siswa-jadwal-sedang-ujian', $this->kelas, $this->sesi);
-        $schedule = JadwalUjian::query()->create($this->schedulePayload());
+        $schedule = JadwalUjian::query()->create($this->schedulePayload(['waktu_selesai' => '2026-12-01T09:30']));
         UjianPeserta::query()->create([
             'jadwal_id' => $schedule->id,
             'siswa_id' => $belumMulai->id,
@@ -237,7 +274,7 @@ class JadwalUjianManagementTest extends TestCase
     public function test_schedule_with_started_participants_cannot_be_deleted(): void
     {
         $siswa = $this->createStudent('siswa-jadwal-riwayat', $this->kelas, $this->sesi);
-        $schedule = JadwalUjian::query()->create($this->schedulePayload());
+        $schedule = JadwalUjian::query()->create($this->schedulePayload(['waktu_selesai' => '2026-12-01T09:30']));
         UjianPeserta::query()->create([
             'jadwal_id' => $schedule->id,
             'siswa_id' => $siswa->id,
@@ -320,7 +357,7 @@ class JadwalUjianManagementTest extends TestCase
             'sesi_id' => $this->sesi->id,
             'pengawas_id' => $this->guru->id,
             'waktu_mulai' => '2026-12-01T08:00',
-            'waktu_selesai' => '2026-12-01T09:30',
+            'lama_menit' => 90,
             'minimal_selesai_menit' => 30,
             'kkm' => 75,
             'status_aktif' => '1',

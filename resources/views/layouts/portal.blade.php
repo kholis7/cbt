@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Portal CBT') | SMKS YAPIIM INDRAMAYU</title>
     @php
-        $identitasSekolah = \App\Models\IdentitasSekolah::query()->first(['nama_sekolah', 'logo_path']);
+        $identitasSekolah = \App\Models\IdentitasSekolah::query()->find(1, ['nama_sekolah', 'logo_path', 'wakasek_kurikulum_id']);
     @endphp
     @include('layouts.school-favicon')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -75,7 +75,7 @@
                 ['type' => 'group', 'title' => 'Penilaian', 'icon' => 'fa-clipboard-check', 'open' => request()->routeIs('portal.teacher-grading.*'), 'items' => [
                     ['label' => 'Koreksi Esai', 'icon' => 'fa-pen-to-square', 'href' => route('portal.teacher-grading.essays.index'), 'active' => request()->routeIs('portal.teacher-grading.essays.*')],
                     ['label' => 'Lihat Nilai', 'icon' => 'fa-chart-column', 'href' => route('portal.teacher-grading.grades.index'), 'active' => request()->routeIs('portal.teacher-grading.grades.*')],
-                    ...($pengguna->kelasWali()->exists() ? [[
+                    ...(($identitasSekolah?->grantsCurriculumAccess($pengguna) || $pengguna->kelasWali()->exists()) ? [[
                         'label' => 'Leger Nilai', 'icon' => 'fa-table',
                         'href' => route('portal.teacher-grading.ledger.index'),
                         'active' => request()->routeIs('portal.teacher-grading.ledger.*'),

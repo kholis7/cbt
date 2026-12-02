@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\BankSoal;
+use App\Models\ButirSoal;
 use App\Models\FilePendukung;
 use App\Models\LogAktivitas;
 use App\Models\Pengguna;
@@ -42,9 +43,25 @@ class FilePendukungController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        $questionMedia = ButirSoal::query()
+            ->whereIn('bank_soal_id', $banks->modelKeys())
+            ->when($filters['bank_soal_id'] ?? null, fn (Builder $query, int $bankId) => $query->where('bank_soal_id', $bankId))
+            ->where(function (Builder $query) {
+                $query->whereNotNull('gambar_soal_path')
+                    ->orWhereJsonLength('media_json->soal', '>', 0)
+                    ->orWhereJsonLength('media_json->opsi', '>', 0);
+                foreach (range(0, 4) as $index) {
+                    $query->orWhereNotNull("opsi_json->options[$index]->gambar_path");
+                }
+            })
+            ->with('bankSoal:id,kode_bank')
+            ->orderBy('bank_soal_id')->orderBy('id')
+            ->paginate(20, pageName: 'media_page')->withQueryString();
+
         return view('file-pendukung.index', [
             'banks' => $banks,
             'files' => $files,
+            'questionMedia' => $questionMedia,
             'selectedBankId' => (int) ($filters['bank_soal_id'] ?? 0),
         ]);
     }

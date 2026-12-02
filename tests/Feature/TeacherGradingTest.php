@@ -301,6 +301,35 @@ class TeacherGradingTest extends TestCase
         $book->disconnectWorksheets();
     }
 
+    public function test_curriculum_deputy_can_view_and_export_all_classes_without_being_homeroom_teacher(): void
+    {
+        $class = $this->siswa->kelas;
+        $second = $class->replicate();
+        $second->fill(['kode' => 'KURIKULUM-2', 'nama' => 'Kelas Kurikulum Dua'])->save();
+        $admin = $this->createUser('admin', 'admin-kurikulum');
+
+        $this->actingAs($admin)->put(route('portal.settings.school-identity.update'), [
+            'nama_sekolah' => 'Sekolah Tes', 'wakasek_kurikulum_id' => $this->siswa->id,
+        ])->assertSessionHasErrors('wakasek_kurikulum_id');
+        $this->put(route('portal.settings.school-identity.update'), [
+            'nama_sekolah' => 'Sekolah Tes', 'wakasek_kurikulum_id' => $this->guruLain->id,
+        ])->assertRedirect(route('portal.settings.school-identity.edit'))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('identitas_sekolah', ['id' => 1, 'wakasek_kurikulum_id' => $this->guruLain->id]);
+
+        $this->actingAs($this->guruLain->fresh())->get(route('portal.teacher-grading.ledger.index', ['kelas_id' => $class->id]))
+            ->assertOk()->assertSee('Kelas Kurikulum Dua')->assertSee($this->siswa->nama);
+        $this->get(route('portal.teacher-grading.ledger.export', ['kelas_id' => $second->id]))
+            ->assertDownload('leger-nilai-kelas-'.$second->id.'.xlsx');
+        $this->actingAs($this->guru)->get(route('portal.teacher-grading.ledger.index', ['kelas_id' => $class->id]))
+            ->assertForbidden();
+
+        $this->actingAs($admin)->put(route('portal.settings.school-identity.update'), [
+            'nama_sekolah' => 'Sekolah Tes', 'wakasek_kurikulum_id' => '',
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($this->guruLain->fresh())->get(route('portal.teacher-grading.ledger.export', ['kelas_id' => $class->id]))
+            ->assertForbidden();
+    }
+
     private function startAndSubmitAttempt(): void
     {
         $this->actingAs($this->siswa);

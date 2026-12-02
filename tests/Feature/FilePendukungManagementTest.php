@@ -52,6 +52,31 @@ class FilePendukungManagementTest extends TestCase
         ]);
     }
 
+    public function test_existing_question_and_option_media_are_visible_only_to_bank_authorized_users(): void
+    {
+        $path = "bank-soal/{$this->bank->id}/questions/opsi-a.png";
+        $zipMedia = 'referensi-gambar.png';
+        Storage::disk('public')->put("bank-soal/{$this->bank->id}/media/".hash('sha256', $zipMedia).'.png', 'gambar');
+        $question = $this->bank->butirSoal()->create([
+            'tipe_soal' => 'PG', 'pertanyaan_html' => 'Soal dengan gambar', 'nomor_impor' => 7,
+            'opsi_json' => ['options' => [['teks' => 'Opsi A', 'gambar_path' => $path]]],
+        ]);
+        $this->bank->butirSoal()->create([
+            'tipe_soal' => 'ESAI', 'pertanyaan_html' => 'Soal dengan media ZIP',
+            'media_json' => ['soal' => [$zipMedia]],
+        ]);
+        $other = $this->bankGuruLain->butirSoal()->create([
+            'tipe_soal' => 'PG', 'pertanyaan_html' => 'Soal lain',
+            'gambar_soal_path' => 'bank-soal/'.$this->bankGuruLain->id.'/questions/rahasia.png',
+        ]);
+
+        $index = route('portal.supporting-files.index');
+        $edit = route('portal.question-banks.questions.edit', [$this->bank->id, $question->id]);
+        $this->actingAs($this->guru)->get($index)->assertOk()->assertSee($edit)
+            ->assertSee('Soal 7')->assertSee($path)->assertSee($zipMedia)->assertDontSee($other->gambar_soal_path);
+        $this->actingAs($this->admin)->get($index)->assertOk()->assertSee($other->gambar_soal_path);
+    }
+
     public function test_teacher_can_upload_and_delete_a_supporting_file(): void
     {
         $this->actingAs($this->guru)

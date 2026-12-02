@@ -93,4 +93,46 @@
             <div class="mt-4 border-t border-slate-100 pt-4">{{ $files->links() }}</div>
         @endif
     </section>
+    <section class="mt-5 rounded-xl border border-slate-200 bg-white p-4">
+        <h2 class="mb-3 text-lg font-bold text-slate-900">Media Soal dan Opsi</h2>
+        <div class="space-y-3">
+            @forelse ($questionMedia as $question)
+                <article class="rounded-lg border border-slate-200 p-3">
+                    <a class="font-semibold text-blue-700 hover:underline" href="{{ route('portal.question-banks.questions.edit', [$question->bank_soal_id, $question->id]) }}">
+                        {{ $question->bankSoal->kode_bank }} &middot; {{ $question->nomor_impor ? 'Soal '.$question->nomor_impor : 'ID Soal '.$question->id }}
+                    </a>
+                    <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                        @if ($question->gambar_soal_path || ! empty($question->media_json['soal']))
+                            <div class="min-w-0 space-y-2">
+                                <h3 class="text-sm font-semibold">Media Soal</h3>
+                                @if ($question->gambar_soal_path)
+                                    <img src="{{ asset('storage/'.$question->gambar_soal_path) }}" alt="Gambar soal" loading="lazy" class="max-h-36 max-w-full rounded object-contain">
+                                @endif
+                                @foreach ($question->media_json['soal'] ?? [] as $name)
+                                    <x-question-media :media="\App\Services\BankSoalMedia::resolve($question->bank_soal_id, $name)" show-missing />
+                                @endforeach
+                            </div>
+                        @endif
+                        @foreach ($question->opsi_json['options'] ?? [] as $index => $option)
+                            @php($name = $question->media_json['opsi'][$index] ?? null)
+                            @if (! empty($option['gambar_path']) || $name)
+                                <div class="min-w-0 space-y-2">
+                                    <h3 class="text-sm font-semibold">Opsi {{ chr(65 + $index) }}</h3>
+                                    @if (! empty($option['gambar_path']))
+                                        <img src="{{ asset('storage/'.$option['gambar_path']) }}" alt="Gambar opsi {{ chr(65 + $index) }}" loading="lazy" class="max-h-36 max-w-full rounded object-contain">
+                                    @endif
+                                    <x-question-media :media="\App\Services\BankSoalMedia::resolve($question->bank_soal_id, $name)" show-missing />
+                                </div>
+                            @endif
+                        @endforeach
+                    </div>
+                </article>
+            @empty
+                <p class="text-sm text-slate-500">Belum ada media soal pada bank yang dipilih.</p>
+            @endforelse
+        </div>
+        @if ($questionMedia->hasPages())
+            <div class="mt-4">{{ $questionMedia->links() }}</div>
+        @endif
+    </section>
 @endsection

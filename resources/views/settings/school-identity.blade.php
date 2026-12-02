@@ -87,6 +87,18 @@
                 @error('nama_proktor')<p class="mt-1 text-sm text-red-700">{{ $message }}</p>@enderror
             </div>
             <div>
+                <label for="wakasek_kurikulum_id" class="mb-1.5 block text-sm font-semibold">Wakasek Kurikulum</label>
+                <select id="wakasek_kurikulum_id" name="wakasek_kurikulum_id" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm">
+                    <option value="">Belum ditentukan</option>
+                    @foreach ($teachers as $teacher)
+                        <option value="{{ $teacher->id }}" @selected((string) old('wakasek_kurikulum_id', $identitas->wakasek_kurikulum_id) === (string) $teacher->id)>
+                            {{ $teacher->nama }}{{ $teacher->nip ? ' - '.$teacher->nip : '' }}
+                        </option>
+                    @endforeach
+                </select>
+                @error('wakasek_kurikulum_id')<p class="mt-1 text-sm text-red-700">{{ $message }}</p>@enderror
+            </div>
+            <div>
                 <label for="logo" class="mb-1.5 block text-sm font-semibold">Logo Sekolah</label>
                 @if ($identitas->logo_path)
                     <img src="{{ asset('storage/'.$identitas->logo_path) }}" alt="Logo sekolah saat ini" class="mb-3 h-20 w-20 rounded-lg border border-slate-200 bg-white object-contain p-1">

@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Exports\LegerNilaiExport;
+use App\Models\IdentitasSekolah;
 use App\Models\JadwalUjian;
 use App\Models\JenisUjian;
+use App\Models\Kelas;
 use App\Models\UjianPeserta;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -36,7 +38,10 @@ class LegerNilaiController extends Controller
             'jenis_ujian_id' => ['nullable', 'integer', 'exists:jenis_ujian,id'],
         ]);
 
-        $classes = $request->user()->kelasWali()->orderBy('nama')->orderBy('id')->get(['id', 'nama']);
+        $user = $request->user();
+        $curriculumAccess = IdentitasSekolah::query()->find(1)?->grantsCurriculumAccess($user) ?? false;
+        $classQuery = $curriculumAccess ? Kelas::query() : $user->kelasWali();
+        $classes = $classQuery->orderBy('nama')->orderBy('id')->get(['id', 'nama']);
         $class = isset($filters['kelas_id']) ? $classes->find((int) $filters['kelas_id']) : $classes->first();
         abort_unless($class, 403);
 

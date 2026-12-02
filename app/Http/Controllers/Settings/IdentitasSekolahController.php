@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Models\IdentitasSekolah;
 use App\Models\LogAktivitas;
+use App\Models\Pengguna;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use RuntimeException;
 use Throwable;
@@ -29,7 +31,9 @@ class IdentitasSekolahController extends Controller
         $identitas = IdentitasSekolah::query()->find(self::IDENTITY_ID)
             ?? new IdentitasSekolah(['nama_sekolah' => 'SMKS YAPIIM INDRAMAYU']);
 
-        return view('settings.school-identity', compact('identitas'));
+        $teachers = Pengguna::query()->where('peran', 'guru')->orderBy('nama')->get(['id', 'nama', 'nip']);
+
+        return view('settings.school-identity', compact('identitas', 'teachers'));
     }
 
     public function update(Request $request): RedirectResponse
@@ -45,6 +49,7 @@ class IdentitasSekolahController extends Controller
             'nama_kepsek' => ['nullable', 'string', 'max:255'],
             'nip_kepsek' => ['nullable', 'string', 'max:255'],
             'nama_proktor' => ['nullable', 'string', 'max:255'],
+            'wakasek_kurikulum_id' => ['nullable', 'integer', Rule::exists('pengguna', 'id')->where('peran', 'guru')],
             'id_server' => ['nullable', 'string', 'max:255'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'logo_tut_wuri' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],

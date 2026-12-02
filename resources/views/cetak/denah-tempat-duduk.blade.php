@@ -10,10 +10,11 @@
         .seating-room { margin-bottom: 2mm; text-align: center; font-weight: bold; }
         .seating-front { width: 28mm; padding: 1mm; border: 1px solid #374151; margin: 0 auto 2mm; text-align: center; font-weight: bold; }
         .screen-wrap .seating-grid { width: 100%; table-layout: fixed; }
-        .screen-wrap .seating-grid td { height: 24mm; padding: 0.5mm; border: 0; text-align: center; vertical-align: middle; overflow-wrap: anywhere; }
-        .seat-photo { display: grid; place-items: center; width: 15mm; max-width: 100%; height: 19mm; margin: 0 auto .5mm; overflow: hidden; color: #475569; }
+        .screen-wrap .seating-grid td { height: 25mm; padding: .5mm 2mm; border: 0; text-align: center; vertical-align: middle; overflow-wrap: anywhere; }
+        .seat-card { width: 24mm; max-width: 100%; margin: 0 auto; border: .5px solid #64748b; }
+        .seat-photo { display: grid; place-items: center; width: 15mm; max-width: 100%; height: 19mm; margin: 0 auto; overflow: hidden; color: #475569; }
         .seat-photo img { width: 100%; height: 100%; object-fit: cover; }
-        .seat-number { display: block; font-size: 10px; }
+        .seat-number { display: block; padding: .3mm .5mm; border-top: .5px solid #64748b; font-size: 10px; }
         @media print {
             @page seating-a4 { size: A4 landscape; margin: 10mm; }
             body { page: seating-a4; }
@@ -72,14 +73,16 @@
                                 @foreach ($row as $student)
                                     <td>
                                         @if ($student)
-                                            <div class="seat-photo">
-                                                @if ($student->foto_path)
-                                                    <img src="{{ asset('storage/'.$student->foto_path) }}" alt="Foto {{ $student->nama }}">
-                                                @else
-                                                    <i class="fa-solid fa-user" aria-hidden="true"></i>
-                                                @endif
+                                            <div class="seat-card">
+                                                <div class="seat-photo">
+                                                    @if ($student->foto_path)
+                                                        <img src="{{ asset('storage/'.$student->foto_path) }}" alt="Foto {{ $student->nama }}">
+                                                    @else
+                                                        <i class="fa-solid fa-user" aria-hidden="true"></i>
+                                                    @endif
+                                                </div>
+                                                <strong class="seat-number">{{ $student->no_peserta ?: 'Belum ada nomor' }}</strong>
                                             </div>
-                                            <strong class="seat-number">{{ $student->no_peserta ?: 'Belum ada nomor' }}</strong>
                                         @else
                                             <span aria-label="Kursi kosong">&ndash;</span>
                                         @endif

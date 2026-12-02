@@ -6,20 +6,21 @@
     <style>
         .screen-wrap .seating-chart { padding: 16px; }
         .seating-heading { margin-bottom: 2mm; padding-bottom: 2mm; border-bottom: 1px solid #111827; text-align: center; line-height: 1.15; font-weight: bold; }
-        .seating-heading h2 { font-size: 16px; }
+        .seating-heading h2, .seating-heading p { font-size: 14px; }
         .seating-room { margin-bottom: 2mm; text-align: center; font-weight: bold; }
         .seating-front { width: 28mm; padding: 1mm; border: 1px solid #374151; margin: 0 auto 2mm; text-align: center; font-weight: bold; }
         .screen-wrap .seating-grid { width: 100%; table-layout: fixed; }
         .screen-wrap .seating-grid td { height: 26mm; padding: 1.25mm 2mm; border: 0; text-align: center; vertical-align: middle; overflow-wrap: anywhere; }
         .seat-card { width: 24mm; max-width: 100%; margin: 0 auto; border: .5px solid #64748b; }
-        .seat-photo { display: grid; place-items: center; width: 100%; height: 22mm; margin: 0 auto; overflow: hidden; color: #475569; }
+        .seat-photo { display: grid; place-items: center; width: 100%; height: 33mm; margin: 0 auto; overflow: hidden; color: #475569; }
         .seat-photo img { width: 100%; height: 100%; object-fit: contain; }
+        .seat-photo .fa-user { font-size: 20mm; line-height: 1; }
         .seat-number { display: block; padding: .3mm .5mm; border-top: .5px solid #64748b; font-size: 10px; }
         @media print {
-            @page seating-a4 { size: A4 landscape; margin: 10mm; }
+            @page seating-a4 { size: A4 portrait; margin: 10mm; }
             body { page: seating-a4; }
             .screen-wrap .seating-chart { padding: 0; }
-            .screen-wrap .seating-grid td { padding-block: .75mm; }
+            .screen-wrap .seating-grid td { padding: .75mm 1.5mm; }
             .seat-number { line-height: 1.05; }
             .seating-heading { margin-bottom: 1mm; padding-bottom: 1mm; }
             .seating-room { margin-bottom: 1mm; }

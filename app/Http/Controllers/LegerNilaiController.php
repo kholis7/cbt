@@ -2,18 +2,31 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\LegerNilaiExport;
 use App\Models\JadwalUjian;
 use App\Models\JenisUjian;
 use App\Models\UjianPeserta;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class LegerNilaiController extends Controller
 {
     public function index(Request $request): View
     {
         return view('penilaian-guru.leger', $this->ledger($request));
+    }
+
+    public function export(Request $request): BinaryFileResponse
+    {
+        $ledger = $this->ledger($request);
+
+        return Excel::download(
+            new LegerNilaiExport($ledger),
+            'leger-nilai-kelas-'.$ledger['class']->id.'.xlsx',
+        )->setPrivate();
     }
 
     private function ledger(Request $request): array

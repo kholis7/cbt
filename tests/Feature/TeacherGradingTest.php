@@ -16,6 +16,9 @@ use App\Models\SesiUjian;
 use App\Models\UjianPeserta;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
+use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
 class TeacherGradingTest extends TestCase
@@ -250,8 +253,11 @@ class TeacherGradingTest extends TestCase
         $absence = $this->jadwal->peserta()->create(['siswa_id' => $absent->id]);
 
         $route = 'portal.teacher-grading.ledger.index';
+        $export = 'portal.teacher-grading.ledger.export';
         $this->actingAs($this->siswa)->get(route($route))->assertForbidden();
+        $this->get(route($export))->assertForbidden();
         $this->actingAs($this->guruLain)->get(route($route, ['kelas_id' => $outside->id]))->assertForbidden();
+        $this->get(route($export, ['kelas_id' => $outside->id]))->assertForbidden();
         $this->get(route($route))->assertOk()->assertSee('Leger Nilai')
             ->assertDontSee('id="leger-kelas"', false)
             ->assertSeeInOrder(['Nama Siswa', 'JARKOM-GRADE', 'Kode Mapel', 'Nama Mapel', 'JARKOM-GRADE', 'Administrasi Jaringan'])
@@ -271,6 +277,26 @@ class TeacherGradingTest extends TestCase
             ->assertDontSee('Kelas Luar')
             ->assertViewHas('scores', fn ($scores) => $scores[$this->siswa->id][$subjectId] === '83.50'
                 && $scores[$absence->siswa_id][$subjectId] === 0 && ! isset($scores[$unassigned->id]));
+
+        $this->siswa->update(['no_peserta' => '0001']);
+        $response = $this->get(route($export, ['kelas_id' => $class->id, 'jenis_ujian_id' => $this->jadwal->jenis_ujian_id]))
+            ->assertOk()->assertDownload('leger-nilai-kelas-'.$class->id.'.xlsx');
+        Cell::setValueBinder(new DefaultValueBinder);
+        $book = IOFactory::load($response->baseResponse->getFile()->getPathname());
+        $sheet = $book->getActiveSheet();
+        $this->assertSame($class->nama, $sheet->getCell('B1')->getValue());
+        $this->assertSame('JARKOM-GRADE', $sheet->getCell('C3')->getValue());
+
+        $rows = collect($sheet->rangeToArray('A4:C6', null, false, false))->keyBy(1);
+        $this->assertSame('0001', $rows[$this->siswa->nama][0]);
+        $this->assertEquals(83.5, $rows[$this->siswa->nama][2]);
+        $this->assertSame('n', $sheet->getCell('C5')->getDataType());
+        $this->assertEquals(0, $rows[$absent->nama][2]);
+        $this->assertSame('n', $sheet->getCell('C4')->getDataType());
+        $this->assertSame('-', $rows[$unassigned->nama][2]);
+        $this->assertSame('Nama Mapel', $sheet->getCell('B7')->getValue());
+        $this->assertSame('Administrasi Jaringan', $sheet->getCell('B8')->getValue());
+        $book->disconnectWorksheets();
     }
 
     private function startAndSubmitAttempt(): void

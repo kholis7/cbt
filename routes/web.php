@@ -192,9 +192,14 @@ Route::middleware(['auth', 'peran:guru'])
         Route::get('/nilai/{ujianPeserta}', 'showAttempt')->whereNumber('ujianPeserta')->name('grades.show');
     });
 
-Route::get('/portal/penilaian/leger', [LegerNilaiController::class, 'index'])
-    ->middleware(['auth', 'peran:guru'])
-    ->name('portal.teacher-grading.ledger.index');
+Route::middleware(['auth', 'peran:guru'])
+    ->prefix('/portal/penilaian/leger')
+    ->name('portal.teacher-grading.ledger.')
+    ->controller(LegerNilaiController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/ekspor', 'export')->name('export');
+    });
 
 Route::middleware(['auth', 'peran:admin'])
     ->delete('/portal/log-aktivitas', [PortalController::class, 'clearLogs'])

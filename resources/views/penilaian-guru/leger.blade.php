@@ -3,9 +3,12 @@
 @section('title', 'Leger Nilai')
 
 @section('content')
-    <div class="mb-5">
-        <h1 class="text-xl font-extrabold text-slate-900">Leger Nilai</h1>
-        <p class="mt-1 text-sm text-slate-600">{{ $class->nama }} @if ($examType) &middot; {{ $examType->nama }} @endif</p>
+    <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <h1 class="text-xl font-extrabold text-slate-900">Leger Nilai</h1>
+            <p class="mt-1 text-sm text-slate-600">{{ $class->nama }} @if ($examType) &middot; {{ $examType->nama }} @endif</p>
+        </div>
+        <a href="{{ route('portal.teacher-grading.ledger.export', ['kelas_id' => $class->id, 'jenis_ujian_id' => $examType?->id]) }}" class="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">Unduh Excel (.xlsx)</a>
     </div>
 
     @if ($classes->count() > 1 || $examTypes->count() > 1)

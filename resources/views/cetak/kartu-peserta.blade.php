@@ -27,8 +27,7 @@
         .screen-wrap .schedule-card .schedule-tables.split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .screen-wrap .schedule-card table { table-layout: fixed; }
         .screen-wrap .schedule-card th, .screen-wrap .schedule-card td { padding: .17em .22em; border: .5px solid #94a3b8; overflow-wrap: anywhere; }
-        .screen-wrap .schedule-card th:nth-child(1) { width: 23%; }
-        .screen-wrap .schedule-card th:nth-child(3) { width: 29%; }
+        .screen-wrap .schedule-card th:nth-child(2) { width: 32%; }
         .screen-wrap .schedule-card th { text-align: center; font-weight: bold; }
         .screen-wrap .schedule-card td { text-align: left; font-weight: normal; }
         @media print {
@@ -190,28 +189,4 @@
         </section>
     @endforeach
     </div>
-    @if ($mode === 'schedule')
-        <script>
-            (() => {
-                const alignScheduleEntries = () => {
-                    document.querySelectorAll('.schedule-day').forEach((day) => {
-                        const subjects = day.querySelectorAll('.schedule-subject');
-                        const times = day.querySelectorAll('.schedule-time');
-
-                        [...subjects, ...times].forEach((entry) => entry.style.minHeight = '');
-                        subjects.forEach((subject, index) => {
-                            const time = times[index];
-                            const height = Math.max(subject.getBoundingClientRect().height, time.getBoundingClientRect().height);
-                            subject.style.minHeight = time.style.minHeight = height + 'px';
-                        });
-                    });
-                };
-
-                window.addEventListener('resize', alignScheduleEntries);
-                window.addEventListener('beforeprint', alignScheduleEntries);
-                window.addEventListener('afterprint', alignScheduleEntries);
-                document.fonts.ready.then(alignScheduleEntries);
-            })();
-        </script>
-    @endif
 @endsection

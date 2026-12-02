@@ -289,7 +289,7 @@ class CetakUjianTest extends TestCase
             ->assertViewHas('students', fn ($students) => $students->modelKeys() === $expectedIds)
             ->assertViewHas('classSchedules', fn ($schedules) => $schedules->get($this->class->id)->count() === 10
                 && ! $schedules->has($otherClass->id))
-            ->assertSeeInOrder(['Tanggal', 'Mata Pelajaran', 'Waktu', 'Matematika'])
+            ->assertSeeInOrder(['MATA PELAJARAN', 'WAKTU', 'TANGGAL :', 'Matematika'])
             ->assertSee('Belum ada jadwal ujian untuk kelas ini.')
             ->assertDontSee('kata-sandi-kartu-uji');
 
@@ -299,12 +299,10 @@ class CetakUjianTest extends TestCase
         @$document->loadHTML($response->getContent());
         $xpath = new \DOMXPath($document);
         $rows = $xpath->query('(//article[contains(@class, "schedule-card")])[1]//tbody/tr');
-        $this->assertCount(9, $rows);
-        $firstDay = $rows->item(0);
-        $this->assertSame($this->schedule->waktu_mulai->format('d/m/y'), $xpath->evaluate('string(./td[1])', $firstDay));
-        $this->assertCount(2, $xpath->query('./td[2]/div', $firstDay));
-        $this->assertCount(2, $xpath->query('./td[3]/div', $firstDay));
-        $this->assertSame('- Matematika', $xpath->evaluate('string(./td[2]/div[2])', $firstDay));
+        $this->assertCount(19, $rows);
+        $this->assertSame('TANGGAL : '.$this->schedule->waktu_mulai->format('d/m/y'), $xpath->evaluate('string(./td[@colspan="2"])', $rows->item(0)));
+        $this->assertSame('- Matematika', $xpath->evaluate('string(./td[1])', $rows->item(1)));
+        $this->assertStringContainsString('10.30', $xpath->evaluate('string(./td[2])', $rows->item(2)));
     }
 
     public function test_seating_chart_keeps_classes_in_alternating_columns_and_separates_room_and_session(): void

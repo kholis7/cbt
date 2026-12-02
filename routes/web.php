@@ -8,6 +8,7 @@ use App\Http\Controllers\CetakUjianController;
 use App\Http\Controllers\FilePendukungController;
 use App\Http\Controllers\HasilUjianSiswaController;
 use App\Http\Controllers\JadwalUjianController;
+use App\Http\Controllers\LegerNilaiController;
 use App\Http\Controllers\MasterData\LevelController;
 use App\Http\Controllers\MasterData\MasterDataController;
 use App\Http\Controllers\MasterData\MasterDataImportController;
@@ -190,6 +191,10 @@ Route::middleware(['auth', 'peran:guru'])
         Route::get('/nilai/ekspor', 'export')->name('grades.export');
         Route::get('/nilai/{ujianPeserta}', 'showAttempt')->whereNumber('ujianPeserta')->name('grades.show');
     });
+
+Route::get('/portal/penilaian/leger', [LegerNilaiController::class, 'index'])
+    ->middleware(['auth', 'peran:guru'])
+    ->name('portal.teacher-grading.ledger.index');
 
 Route::middleware(['auth', 'peran:admin'])
     ->delete('/portal/log-aktivitas', [PortalController::class, 'clearLogs'])

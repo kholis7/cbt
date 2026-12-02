@@ -238,6 +238,40 @@ class TeacherGradingTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_homeroom_teacher_ledger_scopes_classes_and_separates_missing_and_absent_scores(): void
+    {
+        $class = $this->siswa->kelas;
+        $class->update(['wali_kelas_id' => $this->guruLain->id]);
+        $outside = $class->replicate();
+        $outside->fill(['kode' => 'LUAR-LEGER', 'nama' => 'Kelas Luar', 'wali_kelas_id' => $this->guru->id])->save();
+        $absent = $this->createUser('siswa', 'siswa-absen-leger', ['kelas_id' => $class->id]);
+        $unassigned = $this->createUser('siswa', 'siswa-tanpa-jadwal-leger', ['kelas_id' => $class->id]);
+        $this->createUser('siswa', 'siswa-luar-leger', ['kelas_id' => $outside->id]);
+        $absence = $this->jadwal->peserta()->create(['siswa_id' => $absent->id]);
+
+        $route = 'portal.teacher-grading.ledger.index';
+        $this->actingAs($this->siswa)->get(route($route))->assertForbidden();
+        $this->actingAs($this->guruLain)->get(route($route, ['kelas_id' => $outside->id]))->assertForbidden();
+        $this->get(route($route))->assertOk()->assertSee('Leger Nilai')
+            ->assertDontSee('id="leger-kelas"', false)
+            ->assertViewHas('scores', [])
+            ->assertDontSee('Siswa Luar Leger', false);
+
+        $this->travel(2)->hours();
+        $subjectId = $this->bank->mapel_id;
+        $this->get(route($route))->assertOk()->assertViewHas('scores', [$absent->id => [$subjectId => 0]]);
+
+        $this->attempt->update(['nilai_akhir' => 83.5]);
+        $second = $outside->replicate();
+        $second->fill(['kode' => 'KEDUA-LEGER', 'nama' => 'Kelas Binaan Kedua', 'wali_kelas_id' => $this->guruLain->id])->save();
+        $this->get(route($route, ['kelas_id' => $class->id]))->assertOk()
+            ->assertSee('id="leger-kelas"', false)
+            ->assertSee('Kelas Binaan Kedua')
+            ->assertDontSee('Kelas Luar')
+            ->assertViewHas('scores', fn ($scores) => $scores[$this->siswa->id][$subjectId] === '83.50'
+                && $scores[$absence->siswa_id][$subjectId] === 0 && ! isset($scores[$unassigned->id]));
+    }
+
     private function startAndSubmitAttempt(): void
     {
         $this->actingAs($this->siswa);

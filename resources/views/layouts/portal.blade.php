@@ -75,6 +75,11 @@
                 ['type' => 'group', 'title' => 'Penilaian', 'icon' => 'fa-clipboard-check', 'open' => request()->routeIs('portal.teacher-grading.*'), 'items' => [
                     ['label' => 'Koreksi Esai', 'icon' => 'fa-pen-to-square', 'href' => route('portal.teacher-grading.essays.index'), 'active' => request()->routeIs('portal.teacher-grading.essays.*')],
                     ['label' => 'Lihat Nilai', 'icon' => 'fa-chart-column', 'href' => route('portal.teacher-grading.grades.index'), 'active' => request()->routeIs('portal.teacher-grading.grades.*')],
+                    ...($pengguna->kelasWali()->exists() ? [[
+                        'label' => 'Leger Nilai', 'icon' => 'fa-table',
+                        'href' => route('portal.teacher-grading.ledger.index'),
+                        'active' => request()->routeIs('portal.teacher-grading.ledger.*'),
+                    ]] : []),
                 ]],
             ];
         } else {

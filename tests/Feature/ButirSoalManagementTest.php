@@ -537,6 +537,29 @@ class ButirSoalManagementTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_owner_can_empty_question_bank_after_confirmation(): void
+    {
+        Storage::fake('public');
+        $path = "bank-soal/{$this->bank->id}/questions/soal.png";
+        Storage::disk('public')->put($path, 'gambar');
+        $question = $this->bank->butirSoal()->create(['tipe_soal' => 'ESAI', 'pertanyaan_html' => 'Soal', 'gambar_soal_path' => $path]);
+        $draft = $this->bank->butirSoal()->create(['tipe_soal' => 'ESAI', 'pertanyaan_html' => 'Draf', 'is_draft' => true]);
+        $url = route('portal.question-banks.questions.destroy-all', $this->bank->id);
+        $index = route('portal.question-banks.questions.index', $this->bank->id);
+
+        $this->actingAs($this->guruLain)->delete($url, ['konfirmasi' => 1])->assertNotFound();
+        $this->actingAs($this->guru)->get($index)->assertOk()->assertSee('Kosongkan Semua Soal (2)');
+        $this->from($index)->delete($url)->assertSessionHasErrors('konfirmasi');
+        $this->assertModelExists($question);
+
+        $this->delete($url, ['konfirmasi' => 1])->assertRedirect($index)->assertSessionHas('status');
+        $this->assertModelMissing($question);
+        $this->assertModelMissing($draft);
+        $this->assertModelExists($this->bank);
+        Storage::disk('public')->assertMissing($path);
+        $this->get($index)->assertOk()->assertDontSee('Kosongkan Semua Soal');
+    }
+
     public function test_questions_with_saved_answers_are_protected_from_edit_and_delete(): void
     {
         $question = $this->bank->butirSoal()->create([
@@ -565,6 +588,14 @@ class ButirSoalManagementTest extends TestCase
             'jadwal_id' => $jadwal->id,
             'siswa_id' => $siswa->id,
         ]);
+        $ujianPeserta->update(['mulai_pada' => now(), 'soal_terpilih_json' => [$question->id]]);
+        $clearUrl = route('portal.question-banks.questions.destroy-all', $this->bank->id);
+        $index = route('portal.question-banks.questions.index', $this->bank->id);
+        $this->actingAs($this->guru)->from($index)->delete($clearUrl, ['konfirmasi' => 1])
+            ->assertSessionHasErrors('hapus');
+        $this->assertModelExists($question);
+
+        $ujianPeserta->update(['mulai_pada' => null, 'soal_terpilih_json' => null]);
         JawabanPeserta::query()->create([
             'ujian_peserta_id' => $ujianPeserta->id,
             'butir_soal_id' => $question->id,
@@ -582,6 +613,7 @@ class ButirSoalManagementTest extends TestCase
         $this->delete(route('portal.question-banks.questions.destroy', [$this->bank->id, $question->id]))
             ->assertSessionHasErrors('hapus');
 
+        $this->delete($clearUrl, ['konfirmasi' => 1])->assertSessionHasErrors('hapus');
         $this->assertDatabaseHas('butir_soal', [
             'id' => $question->id,
             'rubrik_esai' => 'Rubrik awal.',

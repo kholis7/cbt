@@ -73,6 +73,16 @@
                 <a data-print-question-sheet href="{{ route('portal.question-banks.questions.index', ['bankSoal' => $bank->id, 'cetak' => 1]) }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold">Cetak tanpa Jawaban</a>
                 <a data-print-question-sheet href="{{ route('portal.question-banks.questions.index', ['bankSoal' => $bank->id, 'cetak' => 1, 'jawaban' => 1]) }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold">Cetak dengan Jawaban</a>
             @endif
+            @if ($bank->butir_soal_count > 0)
+                <form method="POST" action="{{ route('portal.question-banks.questions.destroy-all', $bank->id) }}" onsubmit="return confirm('Hapus seluruh {{ $bank->butir_soal_count }} soal dari bank ini secara permanen?')">
+                    @csrf
+                    @method('DELETE')
+                    <input type="hidden" name="konfirmasi" value="1">
+                    <button type="submit" class="rounded-lg border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50">
+                        Kosongkan Semua Soal ({{ $bank->butir_soal_count }})
+                    </button>
+                </form>
+            @endif
             @unless (request()->boolean('tambah'))
                 <a href="{{ route('portal.question-banks.questions.index', ['bankSoal' => $bank->id, 'tambah' => 1]).'#tambah-soal' }}" class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Tambah Soal</a>
             @endunless

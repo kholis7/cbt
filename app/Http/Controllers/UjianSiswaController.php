@@ -86,14 +86,9 @@ class UjianSiswaController extends Controller
             ]);
         }
 
-        $bank = $schedule->bankSoal()->firstOrFail();
-        $selectedQuestionIds = $this->examService
-            ->selectQuestions($schedule, $attempt->id)
-            ->pluck('id')
-            ->all();
-        $scoringComposition = $bank->komposisi_json ?? [];
-
-        DB::transaction(function () use ($attempt, $studentId, $selectedQuestionIds, $scoringComposition) {
+        DB::transaction(function () use ($attempt, $studentId, $schedule) {
+            // Keep the bank available until the selected questions are saved on the attempt.
+            $bank = $schedule->bankSoal()->sharedLock()->firstOrFail();
             $lockedAttempt = UjianPeserta::query()->lockForUpdate()->findOrFail($attempt->id);
             abort_unless($lockedAttempt->siswa_id === $studentId, 404);
             if ($lockedAttempt->status === 'Selesai') {
@@ -108,8 +103,8 @@ class UjianSiswaController extends Controller
             $lockedAttempt->update([
                 'mulai_pada' => now(),
                 'status' => 'Mengerjakan',
-                'soal_terpilih_json' => $selectedQuestionIds,
-                'komposisi_nilai_json' => $scoringComposition,
+                'soal_terpilih_json' => $this->examService->selectQuestions($schedule, $attempt->id)->pluck('id')->all(),
+                'komposisi_nilai_json' => $bank->komposisi_json ?? [],
                 'fokus_hilang_pada' => null,
                 'heartbeat_terakhir' => now(),
             ]);

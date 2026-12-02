@@ -64,6 +64,7 @@ Route::middleware(['auth', 'peran:admin,guru'])
                 Route::post('/', 'store')->name('store');
                 Route::get('/{question}/edit', 'edit')->whereNumber('question')->name('edit');
                 Route::put('/{question}', 'update')->whereNumber('question')->name('update');
+                Route::delete('/', 'destroyAll')->name('destroy-all');
                 Route::delete('/{question}', 'destroy')->whereNumber('question')->name('destroy');
             });
 

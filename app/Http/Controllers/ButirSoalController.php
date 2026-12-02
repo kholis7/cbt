@@ -227,6 +227,45 @@ class ButirSoalController extends Controller
             ->with('status', 'Butir soal berhasil dihapus.');
     }
 
+    public function destroyAll(Request $request, int $bankSoal): RedirectResponse
+    {
+        $request->validate(['konfirmasi' => ['required', 'accepted']]);
+
+        [$count, $imagePaths] = DB::transaction(function () use ($request, $bankSoal) {
+            $bank = $this->bankForUser($request->user(), $bankSoal)->lockForUpdate()->firstOrFail();
+            $questions = $bank->butirSoal()->lockForUpdate()->get(['id', 'gambar_soal_path', 'opsi_json']);
+            if ($questions->isEmpty()) {
+                return [0, []];
+            }
+
+            $hasExamHistory = $bank->jadwalUjian()->whereHas('peserta', fn (Builder $query) => $query
+                ->where(fn (Builder $attempt) => $attempt->whereNotNull('mulai_pada')->orWhereNotNull('soal_terpilih_json')))
+                ->exists();
+
+            if ($hasExamHistory || $bank->butirSoal()->whereHas('jawabanPeserta')->exists()) {
+                throw ValidationException::withMessages([
+                    'hapus' => 'Bank soal tidak dapat dikosongkan karena sudah digunakan dalam pengerjaan ujian.',
+                ]);
+            }
+
+            $imagePaths = $questions->flatMap(fn (ButirSoal $question) => $this->imagePaths($question, $bank->id))->all();
+            $count = $bank->butirSoal()->whereIntegerInRaw('id', $questions->modelKeys())->delete();
+
+            LogAktivitas::query()->create([
+                'aktor' => $request->user()->nama,
+                'aksi' => "Mengosongkan {$count} butir soal dari bank {$bank->kode_bank}",
+                'tipe' => 'warning',
+            ]);
+
+            return [$count, $imagePaths];
+        });
+
+        $this->deleteStoredImages($imagePaths);
+
+        return redirect()->route('portal.question-banks.questions.index', $bankSoal)
+            ->with('status', $count ? "{$count} butir soal berhasil dihapus." : 'Bank soal sudah kosong.');
+    }
+
     private function formView(BankSoal $bank, ButirSoal $question): View
     {
         $question->loadMissing('bankSoal');

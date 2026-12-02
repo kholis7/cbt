@@ -74,7 +74,7 @@
                 <p class="seating-front">PENGAWAS</p>
                 <table class="seating-grid" aria-label="Denah {{ $chart['room'] }}, {{ $chart['session'] }}">
                     <tbody>
-                        @foreach (array_pad($rows, 6, array_fill(0, 7, null)) as $row)
+                        @foreach (array_pad($rows, 6, array_fill(0, count($rows[0]), null)) as $row)
                             <tr>
                                 @foreach ($row as $student)
                                     <td>

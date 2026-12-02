@@ -174,11 +174,11 @@ class CetakUjianController extends Controller
             ->flatMap(function ($participants) {
                 $participant = $participants->first();
 
-                return $participants->groupBy('kelas_id')->values()->chunk(7)->map(function ($classes) use ($participant) {
-                    $columns = array_fill(0, 7, []);
+                return $participants->groupBy('kelas_id')->values()->chunk(6)->map(function ($classes) use ($participant) {
+                    $columns = array_fill(0, 6, []);
 
                     foreach ($classes->values() as $classIndex => $classStudents) {
-                        $lanes = range($classIndex, 6, $classes->count());
+                        $lanes = range($classIndex, count($columns) - 1, $classes->count());
                         foreach ($classStudents->values() as $index => $student) {
                             $columns[$lanes[$index % count($lanes)]][] = $student;
                         }

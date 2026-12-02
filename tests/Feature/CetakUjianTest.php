@@ -341,15 +341,15 @@ class CetakUjianTest extends TestCase
         @$document->loadHTML($response->getContent());
         $xpath = new \DOMXPath($document);
         $this->assertCount(6, $xpath->query('//table[@class="seating-grid"]//tr'));
-        $this->assertCount(42, $xpath->query('//table[@class="seating-grid"]//td'));
+        $this->assertCount(36, $xpath->query('//table[@class="seating-grid"]//td'));
         $this->assertCount(0, $xpath->query('//table[@class="seating-grid"]//th'));
 
         $charts = $response->viewData('charts');
         $this->assertCount(1, $charts);
         $rows = $charts->first()['rows'];
         $this->assertSame([
-            ['denah-a-1', 'denah-b-1', 'denah-a-2', 'denah-b-2', 'denah-a-3', 'denah-b-3', 'denah-a-4'],
-            ['denah-a-5', 'denah-b-4', null, 'denah-b-5', null, null, null],
+            ['denah-a-1', 'denah-b-1', 'denah-a-2', 'denah-b-2', 'denah-a-3', 'denah-b-3'],
+            ['denah-a-4', 'denah-b-4', 'denah-a-5', 'denah-b-5', null, null],
         ], array_map(fn ($row) => array_map(fn ($student) => $student?->no_peserta === null
             ? null
             : strtolower(substr($student->no_peserta, 4)), $row), $rows));

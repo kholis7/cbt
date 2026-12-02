@@ -254,6 +254,7 @@ class TeacherGradingTest extends TestCase
         $this->actingAs($this->guruLain)->get(route($route, ['kelas_id' => $outside->id]))->assertForbidden();
         $this->get(route($route))->assertOk()->assertSee('Leger Nilai')
             ->assertDontSee('id="leger-kelas"', false)
+            ->assertSeeInOrder(['Nama Siswa', 'JARKOM-GRADE', 'Kode Mapel', 'Nama Mapel', 'JARKOM-GRADE', 'Administrasi Jaringan'])
             ->assertViewHas('scores', [])
             ->assertDontSee('Siswa Luar Leger', false);
 

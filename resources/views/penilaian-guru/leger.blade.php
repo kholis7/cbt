@@ -44,7 +44,7 @@
                     <th scope="col" class="px-4 py-3">No. Peserta</th>
                     <th scope="col" class="px-4 py-3">Nama Siswa</th>
                     @foreach ($subjects as $subject)
-                        <th scope="col" class="px-4 py-3 text-center">{{ $subject->nama_mapel }}</th>
+                        <th scope="col" class="px-4 py-3 text-center">{{ $subject->kode_mapel }}</th>
                     @endforeach
                 </tr>
             </thead>
@@ -63,4 +63,24 @@
             </tbody>
         </table>
     </div>
+    @if ($subjects->isNotEmpty())
+        <div class="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <table class="w-full text-left text-sm" aria-label="Keterangan kode mata pelajaran">
+                <thead class="bg-slate-50 text-slate-700">
+                    <tr>
+                        <th scope="col" class="px-4 py-3">Kode Mapel</th>
+                        <th scope="col" class="px-4 py-3">Nama Mapel</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @foreach ($subjects as $subject)
+                        <tr>
+                            <th scope="row" class="px-4 py-2 font-semibold">{{ $subject->kode_mapel }}</th>
+                            <td class="px-4 py-2">{{ $subject->nama_mapel }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
 @endsection

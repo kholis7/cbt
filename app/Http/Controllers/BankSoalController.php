@@ -10,6 +10,7 @@ use App\Models\LogAktivitas;
 use App\Models\MataPelajaran;
 use App\Models\Pengguna;
 use App\Services\BankSoalMedia;
+use App\Services\UjianSiswaService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,7 +42,7 @@ class BankSoalController extends Controller
         'ESAI' => 'Esai / Uraian',
     ];
 
-    public function index(Request $request): View
+    public function index(Request $request, UjianSiswaService $examService): View
     {
         $filters = $request->validate([
             'cari' => ['nullable', 'string', 'max:100'],
@@ -51,7 +52,10 @@ class BankSoalController extends Controller
         $perHalaman = (int) ($filters['per_halaman'] ?? 10);
 
         $banks = $this->queryForUser($request->user())
-            ->with(['mataPelajaran', 'guru', 'kejuruan', 'kelas'])
+            ->with([
+                'mataPelajaran', 'guru', 'kejuruan', 'kelas',
+                'butirSoal' => fn ($query) => $query->where('is_draft', false)->select(['id', 'bank_soal_id', 'tipe_soal', 'media_json']),
+            ])
             ->withCount(['butirSoal', 'filePendukung', 'jadwalUjian'])
             ->when($cari, function (Builder $query, string $cari) {
                 $query->where(function (Builder $query) use ($cari) {
@@ -68,6 +72,7 @@ class BankSoalController extends Controller
 
         return view('bank-soal.index', [
             'banks' => $banks,
+            'readiness' => $banks->getCollection()->mapWithKeys(fn (BankSoal $bank) => [$bank->id => $examService->bankReadinessIssues($bank)]),
             'cari' => $cari,
             'perHalaman' => $perHalaman,
             'guruOptions' => $request->user()->peran === 'admin'

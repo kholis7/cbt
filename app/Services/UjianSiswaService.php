@@ -33,13 +33,20 @@ class UjianSiswaService
 
     public function bankIsReady(BankSoal $bank): bool
     {
+        return $this->bankReadinessIssues($bank) === [];
+    }
+
+    public function bankReadinessIssues(BankSoal $bank): array
+    {
+        $issues = $bank->status_aktif ? [] : ['Bank soal belum aktif. Buka Edit Bank Soal dan aktifkan statusnya.'];
+
         try {
             $this->questionsFromBank($bank);
-
-            return true;
-        } catch (ValidationException) {
-            return false;
+        } catch (ValidationException $error) {
+            $issues = array_merge($issues, $error->errors()['jadwal']);
         }
+
+        return $issues;
     }
 
     private function questionsFromBank(BankSoal $bank, ?int $participantId = null, bool $shuffle = false): Collection
@@ -48,6 +55,7 @@ class UjianSiswaService
         $availableByType = $bank->butirSoal->sortBy('id')->groupBy('tipe_soal');
         $composition = $bank->komposisi_json;
         $selected = collect();
+        $issues = [];
 
         if (! is_array($composition) || $composition === []) {
             foreach ($availableByType as $questions) {
@@ -62,9 +70,14 @@ class UjianSiswaService
 
                 $questions = $availableByType->get($type, collect());
                 if ($questions->count() < $shown) {
-                    throw ValidationException::withMessages([
-                        'jadwal' => "Bank soal belum memiliki {$shown} butir {$type} yang dikonfigurasi untuk ditampilkan.",
-                    ]);
+                    if ($participantId !== null) {
+                        throw ValidationException::withMessages([
+                            'jadwal' => "Bank soal belum memiliki {$shown} butir {$type} yang dikonfigurasi untuk ditampilkan.",
+                        ]);
+                    }
+
+                    $available = $questions->count();
+                    $issues[] = str_replace('_', ' ', $type).": {$available} soal valid tersedia, tetapi Jumlah Tampil disetel {$shown}. Lengkapi draf, tambah soal, atau kurangi Jumlah Tampil di Edit Bank Soal.";
                 }
 
                 $selected = $selected->concat(
@@ -75,10 +88,12 @@ class UjianSiswaService
             }
         }
 
-        if ($selected->isEmpty()) {
-            throw ValidationException::withMessages([
-                'jadwal' => 'Bank soal belum memiliki butir soal yang dikonfigurasi untuk ditampilkan.',
-            ]);
+        if ($selected->isEmpty() && $issues === []) {
+            $issues[] = match (true) {
+                $participantId !== null => 'Bank soal belum memiliki butir soal yang dikonfigurasi untuk ditampilkan.',
+                $availableByType->isEmpty() => 'Belum ada butir soal valid. Tambahkan soal atau lengkapi draf yang masih tersimpan.',
+                default => 'Jumlah Tampil untuk semua tipe masih 0. Atur Jumlah Tampil dan bobot tipe soal di Edit Bank Soal.',
+            };
         }
 
         $mediaNames = $selected->flatMap(fn (ButirSoal $question) => array_merge(
@@ -87,8 +102,17 @@ class UjianSiswaService
         ))->unique();
         foreach ($mediaNames as $name) {
             if (! (BankSoalMedia::resolve($bank->id, $name)['url'] ?? null)) {
-                throw ValidationException::withMessages(['jadwal' => 'Media soal belum lengkap. Hubungi proktor sebelum memulai ujian.']);
+                $issues[] = $participantId === null
+                    ? "Media {$name} belum tersedia. Unggah ZIP media dengan nama berkas yang sama melalui Tambah Soal."
+                    : 'Media soal belum lengkap. Hubungi proktor sebelum memulai ujian.';
+                if ($participantId !== null) {
+                    break;
+                }
             }
+        }
+
+        if ($issues !== []) {
+            throw ValidationException::withMessages(['jadwal' => $issues]);
         }
 
         return $selected;

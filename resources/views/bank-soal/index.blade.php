@@ -51,19 +51,33 @@
 
     <section class="mt-5 space-y-3">
         @forelse ($banks as $bank)
+            @php($issues = $readiness[$bank->id])
             @php($actionClass = 'inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold focus-visible:ring-2')
             <article class="relative rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <details>
                 <summary class="bank-card-summary block cursor-pointer list-none rounded-t-2xl p-4 hover:bg-slate-50 focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
                     <div class="min-w-0">
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             <span class="min-w-0 truncate font-mono text-sm font-bold text-slate-900">{{ $bank->kode_bank }}</span>
                             <span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold {{ $bank->status_aktif ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600' }}">{{ $bank->status_aktif ? 'Aktif' : 'Tidak Aktif' }}</span>
+                            <span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold {{ $issues ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700' }}">
+                                {{ $issues ? 'Belum Valid' : 'Siap Ujian' }}
+                            </span>
                         </div>
                         <p class="mt-1 truncate text-sm text-slate-600">{{ $bank->mataPelajaran->nama_mapel }} · {{ $bank->guru->nama }}</p>
                     </div>
                 </summary>
                 <div class="border-t border-slate-100 p-4">
+                    @if ($issues)
+                        <div class="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                            <h3 class="font-semibold">Yang perlu diperbaiki</h3>
+                            <ul class="mt-1 list-inside list-disc space-y-1">
+                                @foreach ($issues as $issue)
+                                    <li>{{ $issue }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
                     <div class="grid gap-4 md:grid-cols-2">
                         <div>
                             <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500">Target Jurusan & Kelas</h3>

@@ -52,6 +52,28 @@ class BankSoalManagementTest extends TestCase
         ]);
     }
 
+    public function test_bank_list_explains_why_a_bank_is_not_ready_and_matches_dashboard_count(): void
+    {
+        Storage::fake('public');
+        $bank = $this->createBank('BANK-STATUS', $this->guru);
+        $bank->update(['status_aktif' => true, 'komposisi_json' => ['PG' => ['shown' => 2]]]);
+        $bank->butirSoal()->create([
+            'tipe_soal' => 'PG', 'pertanyaan_html' => 'Soal gambar',
+            'media_json' => ['soal' => ['diagram.png']],
+        ]);
+        $bank->butirSoal()->create(['tipe_soal' => 'PG', 'pertanyaan_html' => 'Draf', 'is_draft' => true]);
+
+        $this->actingAs($this->guru)->get(route('portal.home'))->assertOk()->assertViewHas('jumlahBankSoalValid', 0);
+        $this->get(route('portal.question-banks.index'))->assertOk()
+            ->assertSee('Belum Valid')->assertSee('1 soal valid tersedia')
+            ->assertSee('kurangi Jumlah Tampil')->assertSee('Media diagram.png belum tersedia');
+
+        $bank->update(['komposisi_json' => ['PG' => ['shown' => 1]]]);
+        Storage::disk('public')->put("bank-soal/{$bank->id}/media/".hash('sha256', 'diagram.png').'.png', 'gambar');
+        $this->get(route('portal.question-banks.index'))->assertOk()->assertSee('Siap Ujian')->assertDontSee('Belum Valid');
+        $this->get(route('portal.home'))->assertOk()->assertViewHas('jumlahBankSoalValid', 1);
+    }
+
     public function test_admin_can_create_and_search_bank_soal_with_targets_and_composition(): void
     {
         $this->actingAs($this->admin);

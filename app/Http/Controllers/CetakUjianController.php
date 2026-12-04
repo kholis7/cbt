@@ -181,7 +181,10 @@ class CetakUjianController extends Controller
                 $laneCount = min($columnCount, $classes->count());
 
                 foreach ($classes as $classIndex => $classStudents) {
-                    $lanes = range($classIndex % $laneCount, $columnCount - 1, $laneCount);
+                    $lanes = [];
+                    for ($lane = $classIndex % $laneCount; $lane < $columnCount; $lane += $laneCount) {
+                        $lanes[] = $lane;
+                    }
                     foreach ($classStudents->values() as $index => $student) {
                         $columns[$lanes[$index % count($lanes)]][] = $student;
                     }

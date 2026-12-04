@@ -370,6 +370,19 @@ class CetakUjianTest extends TestCase
             ->assertDontSee('onclick="printDocument()"', false)
             ->viewData('charts')->sole();
         $this->assertCount(2, $overflow['overflow']);
+
+        $thirdClass = $this->class->replicate();
+        $thirdClass->kode = 'XI-CETAK-DENAH-3';
+        $thirdClass->nama = 'Kelas Denah Ketiga';
+        $thirdClass->save();
+        $this->createStudent('denah-c-1', $this->room, ['kelas_id' => $thirdClass->id]);
+        $this->room->update(['denah_baris' => 3]);
+
+        $threeClasses = $this->get(route('portal.print.seating-chart', $filters))
+            ->assertOk()
+            ->assertSee('Cetak Denah')
+            ->viewData('charts')->sole();
+        $this->assertSame(11, collect($threeClasses['rows'])->collapse()->filter()->count());
     }
 
     public function test_card_printing_groups_six_cards_per_a4_sheet_without_mixing_classes(): void

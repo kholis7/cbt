@@ -50,7 +50,7 @@
                 </div>
             @endif
         </div>
-        <div class="overflow-x-auto">
+        <div class="mt-6 overflow-x-auto">
             <table class="w-full text-left text-sm">
                 <thead class="bg-slate-50">
                     <tr><th class="p-2">No.</th><th class="p-2"><span class="sr-only">Pilih siswa</span></th><th class="p-2">Nama Siswa</th><th class="p-2">No. Peserta</th><th class="p-2">Kelas</th><th class="p-2">Status Login</th><th class="p-2">Aksi</th></tr>

@@ -352,7 +352,24 @@ class CetakUjianTest extends TestCase
             ['denah-a-4', 'denah-b-4', 'denah-a-5', 'denah-b-5', null, null],
         ], array_map(fn ($row) => array_map(fn ($student) => $student?->no_peserta === null
             ? null
-            : strtolower(substr($student->no_peserta, 4)), $row), $rows));
+            : strtolower(substr($student->no_peserta, 4)), $row), array_slice($rows, 0, 2)));
+
+        $this->room->update(['denah_kolom' => 4, 'denah_baris' => 3]);
+        $filters = ['ruangan_id' => $this->room->id, 'sesi_id' => $this->session->id];
+        $configured = $this->get(route('portal.print.seating-chart', $filters))
+            ->assertOk()
+            ->assertSee('Cetak Denah')
+            ->viewData('charts')->sole();
+        $this->assertSame([4, 4, 4], array_map('count', $configured['rows']));
+        $this->assertTrue($configured['overflow']->isEmpty());
+
+        $this->room->update(['denah_baris' => 2]);
+        $overflow = $this->get(route('portal.print.seating-chart', $filters))
+            ->assertOk()
+            ->assertSee('memiliki 8 kursi untuk 10 peserta')
+            ->assertDontSee('onclick="printDocument()"', false)
+            ->viewData('charts')->sole();
+        $this->assertCount(2, $overflow['overflow']);
     }
 
     public function test_card_printing_groups_six_cards_per_a4_sheet_without_mixing_classes(): void

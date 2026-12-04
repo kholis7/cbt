@@ -50,7 +50,7 @@
             </select>
         </label>
         <button type="submit" class="button">Tampilkan Denah</button>
-        @if ($charts->isNotEmpty())
+        @if ($charts->isNotEmpty() && $charts->every(fn ($chart) => $chart['overflow']->isEmpty()))
             <button type="button" class="button" onclick="printDocument()">Cetak Denah</button>
         @endif
     </form>
@@ -62,43 +62,48 @@
     @endif
 
     @foreach ($charts as $chart)
-        @foreach (array_chunk($chart['rows'], 6) as $rows)
-            <section class="paper seating-chart print-page-break">
-                <header class="seating-heading">
-                    <h2>DENAH TEMPAT DUDUK PESERTA {{ mb_strtoupper($activeExamType?->nama ?: 'UJIAN SEKOLAH') }}</h2>
-                    <p>{{ mb_strtoupper($identity?->nama_sekolah ?: 'SMKS YAPIIM INDRAMAYU') }}</p>
-                    <p>TAHUN PELAJARAN {{ $identity?->tahun_ajaran ?: '-' }}</p>
-                    <p>{{ mb_strtoupper($chart['session']) }}</p>
-                </header>
-                <p class="seating-room">{{ $chart['room'] }}</p>
-                <p class="seating-front">PENGAWAS</p>
-                <table class="seating-grid" aria-label="Denah {{ $chart['room'] }}, {{ $chart['session'] }}">
-                    <tbody>
-                        @foreach (array_pad($rows, 6, array_fill(0, count($rows[0]), null)) as $row)
-                            <tr>
-                                @foreach ($row as $student)
-                                    <td>
-                                        @if ($student)
-                                            <div class="seat-card">
-                                                <div class="seat-photo">
-                                                    @if ($student->foto_path)
-                                                        <img src="{{ asset('storage/'.$student->foto_path) }}" alt="Foto {{ $student->nama }}">
-                                                    @else
-                                                        <i class="fa-solid fa-user" aria-hidden="true"></i>
-                                                    @endif
-                                                </div>
-                                                <strong class="seat-number">{{ $student->no_peserta ?: 'Belum ada nomor' }}</strong>
+        @if ($chart['overflow']->isNotEmpty())
+            <div role="alert" class="empty-state no-print">
+                {{ $chart['room'] }} &middot; {{ $chart['session'] }} memiliki {{ $chart['capacity'] }} kursi untuk {{ $chart['participants'] }} peserta.
+                Peserta tanpa kursi: {{ $chart['overflow']->map(fn ($student) => $student->no_peserta ?: $student->nama)->implode(', ') }}.
+                Sesuaikan pembagian ruang sebelum mencetak.
+            </div>
+        @endif
+        <section class="paper seating-chart print-page-break">
+            <header class="seating-heading">
+                <h2>DENAH TEMPAT DUDUK PESERTA {{ mb_strtoupper($activeExamType?->nama ?: 'UJIAN SEKOLAH') }}</h2>
+                <p>{{ mb_strtoupper($identity?->nama_sekolah ?: 'SMKS YAPIIM INDRAMAYU') }}</p>
+                <p>TAHUN PELAJARAN {{ $identity?->tahun_ajaran ?: '-' }}</p>
+                <p>{{ mb_strtoupper($chart['session']) }}</p>
+            </header>
+            <p class="seating-room">{{ $chart['room'] }}</p>
+            <p class="seating-front">PENGAWAS</p>
+            <table class="seating-grid" aria-label="Denah {{ $chart['room'] }}, {{ $chart['session'] }}">
+                <tbody>
+                    @foreach ($chart['rows'] as $row)
+                        <tr>
+                            @foreach ($row as $student)
+                                <td>
+                                    @if ($student)
+                                        <div class="seat-card">
+                                            <div class="seat-photo">
+                                                @if ($student->foto_path)
+                                                    <img src="{{ asset('storage/'.$student->foto_path) }}" alt="Foto {{ $student->nama }}">
+                                                @else
+                                                    <i class="fa-solid fa-user" aria-hidden="true"></i>
+                                                @endif
                                             </div>
-                                        @else
-                                            <span aria-label="Kursi kosong">&ndash;</span>
-                                        @endif
-                                    </td>
-                                @endforeach
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </section>
-        @endforeach
+                                            <strong class="seat-number">{{ $student->no_peserta ?: 'Belum ada nomor' }}</strong>
+                                        </div>
+                                    @else
+                                        <span aria-label="Kursi kosong">&ndash;</span>
+                                    @endif
+                                </td>
+                            @endforeach
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </section>
     @endforeach
 @endsection

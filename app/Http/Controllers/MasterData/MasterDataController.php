@@ -216,15 +216,19 @@ class MasterDataController extends Controller
                 'model' => Ruangan::class,
                 'singular' => 'Data ruangan',
                 'title' => 'Data Ruangan',
-                'description' => 'Kelola kode dan nama ruang ujian.',
+                'description' => 'Kelola kode, nama, dan susunan kursi ruang ujian.',
                 'search' => ['kode_ruang', 'nama_ruang'],
                 'columns' => [
                     ['label' => 'Kode Ruang', 'attribute' => 'kode_ruang'],
                     ['label' => 'Nama Ruang', 'attribute' => 'nama_ruang'],
+                    ['label' => 'Kolom Denah', 'attribute' => 'denah_kolom'],
+                    ['label' => 'Baris Denah', 'attribute' => 'denah_baris'],
                 ],
                 'fields' => [
                     ['name' => 'kode_ruang', 'label' => 'Kode Ruang', 'rules' => ['required', 'string', 'max:30'], 'unique' => ['ruangan', 'kode_ruang']],
                     ['name' => 'nama_ruang', 'label' => 'Nama Ruang', 'rules' => ['required', 'string', 'max:255']],
+                    ['name' => 'denah_kolom', 'label' => 'Kolom Denah (1-'.Ruangan::MAX_DENAH_COLUMNS.')', 'type' => 'number', 'rules' => ['sometimes', 'required', 'integer', 'min:1', 'max:'.Ruangan::MAX_DENAH_COLUMNS]],
+                    ['name' => 'denah_baris', 'label' => 'Baris Denah (1-'.Ruangan::MAX_DENAH_ROWS.')', 'type' => 'number', 'rules' => ['sometimes', 'required', 'integer', 'min:1', 'max:'.Ruangan::MAX_DENAH_ROWS]],
                 ],
             ],
             'sesi' => [

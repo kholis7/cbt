@@ -15,39 +15,41 @@
         @error('konfirmasi')
             <p role="alert" class="mt-2 text-sm text-red-700">{{ $message }}</p>
         @enderror
-        <form id="cari-sesi-login" method="GET" action="{{ route('portal.monitoring.students.index') }}" class="my-3 flex flex-wrap items-end gap-2">
-            <label class="text-sm font-semibold">Kelas
-                <select name="kelas_id" class="block rounded-lg border border-slate-300 px-3 py-2 font-normal">
-                    <option value="">Semua kelas</option>
-                    @foreach ($classes as $class)
-                        <option value="{{ $class->id }}" @selected((int) ($filters['kelas_id'] ?? 0) === $class->id)>{{ $class->nama }}</option>
-                    @endforeach
-                </select>
-            </label>
-            <label class="text-sm font-semibold">Cari siswa
-                <input name="cari_login" value="{{ $filters['cari_login'] ?? '' }}" placeholder="Nama, username, atau nomor peserta" class="block rounded-lg border border-slate-300 px-3 py-2 font-normal">
-            </label>
-            <button class="rounded-lg bg-blue-600 px-3 py-2 text-sm text-white">Cari</button>
-        </form>
-        @if ($activeCount > 0)
-            <form method="POST" action="{{ route('portal.monitoring.students.end-all') }}" class="mb-3" onsubmit="return confirm('Akhiri {{ $activeCount }} sesi login aktif dari semua halaman sesuai filter saat ini? Siswa yang sedang ujian harus masuk kembali. Jawaban tersimpan tetap ada.')">
-                @csrf
-                <input type="hidden" name="konfirmasi" value="1">
-                @foreach ($filters as $name => $value)
-                    <input type="hidden" name="{{ $name }}" value="{{ $value }}">
-                @endforeach
-                <button type="submit" class="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white">Akhiri Semua Sesi ({{ $activeCount }})</button>
+        <div class="my-3 flex flex-wrap items-end justify-between gap-3">
+            <form id="cari-sesi-login" method="GET" action="{{ route('portal.monitoring.students.index') }}" class="flex flex-wrap items-end gap-2">
+                <label class="text-sm font-semibold">Kelas
+                    <select name="kelas_id" class="block rounded-lg border border-slate-300 px-3 py-2 font-normal">
+                        <option value="">Semua kelas</option>
+                        @foreach ($classes as $class)
+                            <option value="{{ $class->id }}" @selected((int) ($filters['kelas_id'] ?? 0) === $class->id)>{{ $class->nama }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="text-sm font-semibold">Cari siswa
+                    <input name="cari_login" value="{{ $filters['cari_login'] ?? '' }}" placeholder="Nama, username, atau nomor peserta" class="block w-64 max-w-full rounded-lg border border-slate-300 px-3 py-2 font-normal">
+                </label>
+                <button class="rounded-lg bg-blue-600 px-3 py-2 text-sm text-white">Cari</button>
             </form>
-        @endif
-        @if ($activeCount > 0)
-            <form id="akhiri-sesi-terpilih" method="POST" action="{{ route('portal.monitoring.students.end-selected') }}" class="mb-3" onsubmit="return confirm('Akhiri sesi login siswa yang dicentang? Jawaban tersimpan tetap ada.')">
-                @csrf
-                @foreach ($filters as $name => $value)
-                    <input type="hidden" name="{{ $name }}" value="{{ $value }}">
-                @endforeach
-                <button type="submit" class="rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-700">Akhiri Sesi Terpilih</button>
-            </form>
-        @endif
+            @if ($activeCount > 0)
+                <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+                    <form method="POST" action="{{ route('portal.monitoring.students.end-all') }}" onsubmit="return confirm('Akhiri {{ $activeCount }} sesi login aktif dari semua halaman sesuai filter saat ini? Siswa yang sedang ujian harus masuk kembali. Jawaban tersimpan tetap ada.')">
+                        @csrf
+                        <input type="hidden" name="konfirmasi" value="1">
+                        @foreach ($filters as $name => $value)
+                            <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                        @endforeach
+                        <button type="submit" class="rounded-lg bg-red-600 whitespace-nowrap px-3 py-2 text-sm font-semibold text-white">Akhiri Semua Sesi ({{ $activeCount }})</button>
+                    </form>
+                    <form id="akhiri-sesi-terpilih" method="POST" action="{{ route('portal.monitoring.students.end-selected') }}" onsubmit="return confirm('Akhiri sesi login siswa yang dicentang? Jawaban tersimpan tetap ada.')">
+                        @csrf
+                        @foreach ($filters as $name => $value)
+                            <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                        @endforeach
+                        <button type="submit" class="rounded-lg border border-red-200 whitespace-nowrap px-3 py-2 text-sm font-semibold text-red-700">Akhiri Sesi Terpilih</button>
+                    </form>
+                </div>
+            @endif
+        </div>
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
                 <thead class="bg-slate-50">

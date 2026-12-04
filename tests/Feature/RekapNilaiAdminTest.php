@@ -131,6 +131,17 @@ class RekapNilaiAdminTest extends TestCase
             ->get(route('portal.feature', ['feature' => 'reports']))
             ->assertRedirect(route('portal.reports.index'));
 
+        $this->get(route('portal.reports.index'))
+            ->assertOk()
+            ->assertViewHas('attempts', fn ($attempts) => $attempts === null)
+            ->assertSee('Klik Terapkan untuk menampilkan rekap nilai.')
+            ->assertDontSee('Siswa rekap');
+
+        $this->get(route('portal.reports.index', ['mapel_id' => '', 'kelas_id' => '', 'per_halaman' => 10]))
+            ->assertOk()
+            ->assertSee('Siswa rekap')
+            ->assertSee('Siswa rekap mapel lain');
+
         $this->actingAs($this->admin)
             ->get(route('portal.reports.index', [
                 'mapel_id' => $this->bank->mapel_id,

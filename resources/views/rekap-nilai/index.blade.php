@@ -52,76 +52,82 @@
         <button class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Terapkan</button>
     </form>
 
-    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div class="overflow-x-auto">
-            <table class="w-full min-w-287.5 text-left text-sm">
-                <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                    <tr>
-                        <th class="px-4 py-3">Peserta</th>
-                        <th class="px-4 py-3">Kelas &amp; Mata Pelajaran</th>
-                        <th class="px-4 py-3 text-center">Jawaban ✓ / ✕</th>
-                        <th class="px-4 py-3 text-right">Nilai Non-Esai</th>
-                        <th class="px-4 py-3 text-right">Nilai Esai</th>
-                        <th class="px-4 py-3 text-right">Total</th>
-                        <th class="px-4 py-3 text-right">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse ($attempts as $attempt)
-                        @php
-                            $essayCount = $attempt->jawaban->filter(fn ($answer) => $answer->butirSoal?->tipe_soal === 'ESAI')->count();
-                            $canRetry = $attempt->jadwal->ulang_kkm
-                                && $attempt->nilai_akhir !== null
-                                && (float) $attempt->nilai_akhir < (float) $attempt->jadwal->kkm;
-                        @endphp
-                        <tr>
-                            <td class="px-4 py-3">
-                                <div class="font-semibold text-slate-900">{{ $attempt->siswa->nama }}</div>
-                                <div class="mt-0.5 font-mono text-xs text-slate-500">{{ $attempt->siswa->no_peserta ?? '-' }}</div>
-                            </td>
-                            <td class="px-4 py-3">
-                                <div class="font-medium text-slate-800">{{ $attempt->siswa->kelas?->nama ?? '-' }}</div>
-                                <div class="mt-0.5 text-xs text-slate-500">{{ $attempt->jadwal->bankSoal->mataPelajaran->nama_mapel }} · {{ $attempt->jadwal->jenisUjian->nama }}</div>
-                            </td>
-                            <td class="px-4 py-3 text-center text-xs font-bold">
-                                <span class="text-emerald-700">{{ $attempt->correct_count }} ✓</span>
-                                <span class="mx-1 text-slate-300">/</span>
-                                <span class="text-red-700">{{ $attempt->wrong_count }} ✕</span>
-                            </td>
-                            <td class="px-4 py-3 text-right font-mono">{{ $attempt->nilai_otomatis === null ? 'Belum dinilai' : number_format((float) $attempt->nilai_otomatis, 2) }}</td>
-                            <td class="px-4 py-3 text-right font-mono">
-                                @if ($essayCount === 0)
-                                    -
-                                @elseif ($attempt->pending_essay_count > 0)
-                                    <span class="text-amber-700">Menunggu koreksi</span>
-                                @else
-                                    {{ number_format((float) $attempt->nilai_esai, 2) }}
-                                @endif
-                            </td>
-                            <td class="px-4 py-3 text-right font-mono font-bold text-blue-700">{{ $attempt->nilai_akhir === null ? '-' : number_format((float) $attempt->nilai_akhir, 2) }}</td>
-                            <td class="px-4 py-3">
-                                <div class="flex justify-end gap-2">
-                                    <a href="{{ route('portal.reports.answers.show', ['ujianPeserta' => $attempt->id] + $filters) }}" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100">Lihat</a>
-                                    @if ($essayCount > 0)
-                                        <a href="{{ route('portal.reports.essays.show', ['ujianPeserta' => $attempt->id] + $filters) }}" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100">Esai</a>
-                                    @endif
-                                    @if ($canRetry)
-                                        <form action="{{ route('portal.reports.retry', ['ujianPeserta' => $attempt->id] + $filters) }}" method="POST" onsubmit="return confirm('Reset jawaban dan nilai peserta untuk mengizinkan ujian ulang?')">
-                                            @csrf
-                                            <button class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100">Ulang</button>
-                                        </form>
-                                    @endif
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="7" class="px-4 py-10 text-center text-sm text-slate-500">Belum ada hasil ujian yang sesuai filter.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
+    @if ($attempts === null)
+        <div class="rounded-2xl border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500">
+            Klik Terapkan untuk menampilkan rekap nilai.
         </div>
-        @if ($attempts->hasPages())
-            <div class="border-t border-slate-100 p-4">{{ $attempts->links() }}</div>
-        @endif
-    </div>
+    @else
+        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-287.5 text-left text-sm">
+                    <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                        <tr>
+                            <th class="px-4 py-3">Peserta</th>
+                            <th class="px-4 py-3">Kelas &amp; Mata Pelajaran</th>
+                            <th class="px-4 py-3 text-center">Jawaban ✓ / ✕</th>
+                            <th class="px-4 py-3 text-right">Nilai Non-Esai</th>
+                            <th class="px-4 py-3 text-right">Nilai Esai</th>
+                            <th class="px-4 py-3 text-right">Total</th>
+                            <th class="px-4 py-3 text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse ($attempts as $attempt)
+                            @php
+                                $essayCount = $attempt->jawaban->filter(fn ($answer) => $answer->butirSoal?->tipe_soal === 'ESAI')->count();
+                                $canRetry = $attempt->jadwal->ulang_kkm
+                                    && $attempt->nilai_akhir !== null
+                                    && (float) $attempt->nilai_akhir < (float) $attempt->jadwal->kkm;
+                            @endphp
+                            <tr>
+                                <td class="px-4 py-3">
+                                    <div class="font-semibold text-slate-900">{{ $attempt->siswa->nama }}</div>
+                                    <div class="mt-0.5 font-mono text-xs text-slate-500">{{ $attempt->siswa->no_peserta ?? '-' }}</div>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <div class="font-medium text-slate-800">{{ $attempt->siswa->kelas?->nama ?? '-' }}</div>
+                                    <div class="mt-0.5 text-xs text-slate-500">{{ $attempt->jadwal->bankSoal->mataPelajaran->nama_mapel }} · {{ $attempt->jadwal->jenisUjian->nama }}</div>
+                                </td>
+                                <td class="px-4 py-3 text-center text-xs font-bold">
+                                    <span class="text-emerald-700">{{ $attempt->correct_count }} ✓</span>
+                                    <span class="mx-1 text-slate-300">/</span>
+                                    <span class="text-red-700">{{ $attempt->wrong_count }} ✕</span>
+                                </td>
+                                <td class="px-4 py-3 text-right font-mono">{{ $attempt->nilai_otomatis === null ? 'Belum dinilai' : number_format((float) $attempt->nilai_otomatis, 2) }}</td>
+                                <td class="px-4 py-3 text-right font-mono">
+                                    @if ($essayCount === 0)
+                                        -
+                                    @elseif ($attempt->pending_essay_count > 0)
+                                        <span class="text-amber-700">Menunggu koreksi</span>
+                                    @else
+                                        {{ number_format((float) $attempt->nilai_esai, 2) }}
+                                    @endif
+                                </td>
+                                <td class="px-4 py-3 text-right font-mono font-bold text-blue-700">{{ $attempt->nilai_akhir === null ? '-' : number_format((float) $attempt->nilai_akhir, 2) }}</td>
+                                <td class="px-4 py-3">
+                                    <div class="flex justify-end gap-2">
+                                        <a href="{{ route('portal.reports.answers.show', ['ujianPeserta' => $attempt->id] + $filters) }}" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100">Lihat</a>
+                                        @if ($essayCount > 0)
+                                            <a href="{{ route('portal.reports.essays.show', ['ujianPeserta' => $attempt->id] + $filters) }}" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100">Esai</a>
+                                        @endif
+                                        @if ($canRetry)
+                                            <form action="{{ route('portal.reports.retry', ['ujianPeserta' => $attempt->id] + $filters) }}" method="POST" onsubmit="return confirm('Reset jawaban dan nilai peserta untuk mengizinkan ujian ulang?')">
+                                                @csrf
+                                                <button class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100">Ulang</button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="7" class="px-4 py-10 text-center text-sm text-slate-500">Belum ada hasil ujian yang sesuai filter.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            @if ($attempts->hasPages())
+                <div class="border-t border-slate-100 p-4">{{ $attempts->links() }}</div>
+            @endif
+        </div>
+    @endif
 @endsection

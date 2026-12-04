@@ -27,21 +27,25 @@ class RekapNilaiController extends Controller
     public function index(Request $request): View
     {
         $filters = $this->validatedFilters($request);
-        $attempts = $this->applyFilters($this->completedAttempts()->with([
-            'siswa.kelas',
-            'jadwal.bankSoal.mataPelajaran',
-            'jadwal.jenisUjian',
-            'jawaban.butirSoal',
-        ])->withCount([
-            'jawaban as correct_count' => fn (Builder $query) => $query->where('is_benar', true),
-            'jawaban as wrong_count' => fn (Builder $query) => $query->where('is_benar', false),
-            'jawaban as pending_essay_count' => fn (Builder $query) => $query
-                ->whereNull('skor_esai')
-                ->whereHas('butirSoal', fn (Builder $question) => $question->where('tipe_soal', 'ESAI')),
-        ]), $filters)
-            ->orderByDesc('selesai_pada')
-            ->paginate($filters['per_halaman'])
-            ->withQueryString();
+        $attempts = null;
+
+        if ($request->hasAny(['mapel_id', 'kelas_id', 'per_halaman'])) {
+            $attempts = $this->applyFilters($this->completedAttempts()->with([
+                'siswa.kelas',
+                'jadwal.bankSoal.mataPelajaran',
+                'jadwal.jenisUjian',
+                'jawaban.butirSoal',
+            ])->withCount([
+                'jawaban as correct_count' => fn (Builder $query) => $query->where('is_benar', true),
+                'jawaban as wrong_count' => fn (Builder $query) => $query->where('is_benar', false),
+                'jawaban as pending_essay_count' => fn (Builder $query) => $query
+                    ->whereNull('skor_esai')
+                    ->whereHas('butirSoal', fn (Builder $question) => $question->where('tipe_soal', 'ESAI')),
+            ]), $filters)
+                ->orderByDesc('selesai_pada')
+                ->paginate($filters['per_halaman'])
+                ->withQueryString();
+        }
 
         return view('rekap-nilai.index', [
             'attempts' => $attempts,

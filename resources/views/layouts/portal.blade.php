@@ -49,7 +49,7 @@
                     ['label' => 'Monitoring Peserta', 'icon' => 'fa-desktop', 'href' => route('portal.monitoring.index'), 'active' => request()->routeIs('portal.monitoring.index')],
                     ['label' => 'Sesi Login Siswa', 'icon' => 'fa-user', 'href' => route('portal.monitoring.students.index'), 'active' => request()->routeIs('portal.monitoring.students.*')],
                 ]],
-                ['type' => 'group', 'title' => 'Evaluasi & Laporan', 'icon' => 'fa-chart-column', 'open' => $featureActive('reports'), 'items' => [
+                ['type' => 'group', 'title' => 'Evaluasi & Laporan', 'icon' => 'fa-chart-column', 'open' => request()->routeIs('portal.reports.*') || $featureActive('reports'), 'items' => [
                     ['label' => 'Rekap Nilai', 'icon' => 'fa-chart-column', 'href' => route('portal.reports.index'), 'active' => request()->routeIs('portal.reports.*')],
                 ]],
                 ['type' => 'group', 'title' => 'Cetak', 'icon' => 'fa-print', 'open' => request()->routeIs('portal.print.*'), 'items' => [

@@ -238,37 +238,51 @@ class JadwalUjianManagementTest extends TestCase
         $this->assertSame($this->bank->id, $schedule->fresh()->bank_soal_id);
     }
 
-    public function test_participant_status_page_shows_assigned_students_and_progress_states(): void
+    public function test_participant_status_filters_running_and_finishes_expired_attempts(): void
     {
-        $belumMulai = $this->createStudent('siswa-jadwal-belum-mulai', $this->kelas, $this->sesi);
-        $sedangUjian = $this->createStudent('siswa-jadwal-sedang-ujian', $this->kelas, $this->sesi);
+        Carbon::setTestNow('2026-12-01 08:30:00');
+        $absent = $this->createStudent('a-belum-mulai', $this->kelas, $this->sesi);
+        $running = $this->createStudent('z-sedang-ujian', $this->kelas, $this->sesi);
         $schedule = JadwalUjian::query()->create($this->schedulePayload(['waktu_selesai' => '2026-12-01T09:30']));
-        UjianPeserta::query()->create([
-            'jadwal_id' => $schedule->id,
-            'siswa_id' => $belumMulai->id,
+        $schedule->peserta()->create(['siswa_id' => $absent->id]);
+        $question = $this->bank->butirSoal()->firstOrFail();
+        $attempt = $schedule->peserta()->create([
+            'siswa_id' => $running->id,
+            'mulai_pada' => now()->subMinutes(23),
+            'soal_terpilih_json' => [$question->id],
         ]);
-        $attempt = UjianPeserta::query()->create([
-            'jadwal_id' => $schedule->id,
-            'siswa_id' => $sedangUjian->id,
-            'mulai_pada' => now()->subMinutes(23)->subSeconds(3),
-        ]);
-        $attempt->jawaban()->create([
-            'butir_soal_id' => $this->bank->butirSoal()->firstOrFail()->id,
-            'jawaban_json' => 0,
-            'is_benar' => true,
+        $attempt->jawaban()->create(['butir_soal_id' => $question->id, 'jawaban_json' => 0, 'is_benar' => true]);
+
+        $url = route('portal.schedules.participants', $schedule);
+        $this->actingAs($this->admin)->get($url)->assertOk()
+            ->assertDontSee($absent->nama)->assertSee($running->nama)
+            ->assertSee('23 menit')->assertSee('(1 jawaban)');
+
+        $attempt->update(['status' => 'Terkunci']);
+        Carbon::setTestNow('2026-12-01 09:30:00');
+        $this->get(route('portal.monitoring.index'))->assertOk();
+        $this->get($url)->assertOk()->assertSeeInOrder([$running->nama, $absent->nama])->assertSee('Belum Ujian');
+        $this->assertSame('Selesai', $attempt->fresh()->status);
+    }
+
+    public function test_admin_can_finish_all_started_participants_without_marking_absent_students_finished(): void
+    {
+        Carbon::setTestNow('2026-12-01 08:30:00');
+        $schedule = JadwalUjian::query()->create($this->schedulePayload(['waktu_selesai' => '2026-12-01T09:30']));
+        $absent = $schedule->peserta()->create(['siswa_id' => $this->createStudent('absen-finish', $this->kelas, $this->sesi)->id]);
+        $attempt = $schedule->peserta()->create([
+            'siswa_id' => $this->createStudent('aktif-finish', $this->kelas, $this->sesi)->id,
+            'mulai_pada' => now()->subMinutes(10),
+            'soal_terpilih_json' => [$this->bank->butirSoal()->firstOrFail()->id],
         ]);
 
-        $this->actingAs($this->admin)
-            ->get(route('portal.schedules.participants', $schedule))
-            ->assertOk()
-            ->assertSee($belumMulai->nama)
-            ->assertSee($sedangUjian->nama)
-            ->assertSee('23 menit')
-            ->assertSee('1 ✓')
-            ->assertSee('0 ✕')
-            ->assertSee('(1 jawaban)')
-            ->assertSee('Belum Ujian')
-            ->assertSee('Mengerjakan');
+        $url = route('portal.schedules.participants.finish', $schedule);
+        $this->actingAs($this->guru)->post($url, ['konfirmasi' => 1])->assertForbidden();
+        $this->actingAs($this->admin)->post($url)->assertSessionHasErrors('konfirmasi');
+        $this->post($url, ['konfirmasi' => 1])->assertRedirect(route('portal.schedules.participants', $schedule));
+        $this->assertSame('Selesai', $attempt->fresh()->status);
+        $this->assertNotNull($attempt->fresh()->nilai_akhir);
+        $this->assertNull($absent->fresh()->selesai_pada);
     }
 
     public function test_schedule_with_started_participants_cannot_be_deleted(): void

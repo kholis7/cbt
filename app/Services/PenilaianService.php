@@ -4,12 +4,73 @@ namespace App\Services;
 
 use App\Models\ButirSoal;
 use App\Models\JawabanPeserta;
+use App\Models\LogAktivitas;
 use App\Models\UjianPeserta;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class PenilaianService
 {
+    public function deadline(UjianPeserta $attempt): Carbon
+    {
+        return $attempt->jadwal->waktu_selesai->min(
+            $attempt->mulai_pada->copy()->addMinutes($attempt->jadwal->lama_menit)
+        );
+    }
+
+    public function finishAttempt(UjianPeserta $attempt): void
+    {
+        $attempt->update([
+            'status' => 'Selesai',
+            'selesai_pada' => now()->min($this->deadline($attempt))->max($attempt->mulai_pada),
+            'fokus_hilang_pada' => null,
+            'heartbeat_terakhir' => now(),
+        ]);
+        $this->finalizeAttempt($attempt);
+    }
+
+    public function finishPending(Builder $scope, ?string $actor = null): int
+    {
+        $count = 0;
+        $candidates = (clone $scope)->whereNotNull('mulai_pada')->whereIn('status', ['Mengerjakan', 'Terkunci'])
+            ->with('jadwal')->lazyById();
+
+        foreach ($candidates as $candidate) {
+            if ($actor === null && now()->lt($this->deadline($candidate))) {
+                continue;
+            }
+
+            $count += DB::transaction(function () use ($candidate, $actor) {
+                $attempt = UjianPeserta::query()->with(['jadwal', 'siswa'])->lockForUpdate()->find($candidate->id);
+                if (! $attempt?->mulai_pada || $attempt->status === 'Selesai'
+                    || ($actor === null && now()->lt($this->deadline($attempt)))) {
+                    return 0;
+                }
+
+                $reason = $actor === null ? ' karena waktu habis' : ' melalui Selesai Semua';
+                $message = 'Mengumpulkan jawaban ujian peserta '.$attempt->siswa->nama.$reason;
+                $type = 'info';
+                try {
+                    $this->finishAttempt($attempt);
+                } catch (ValidationException $error) {
+                    // A missing question snapshot must not discard answers or block other participants.
+                    $attempt->update(['nilai_otomatis' => null, 'nilai_esai' => null, 'nilai_akhir' => null]);
+                    $message .= '. Nilai belum tersedia: '.$error->getMessage();
+                    $type = 'warning';
+                }
+
+                LogAktivitas::query()->create(['aktor' => $actor ?? 'Sistem', 'aksi' => $message, 'tipe' => $type]);
+
+                return 1;
+            });
+        }
+
+        return $count;
+    }
+
     public function finalizeAttempt(UjianPeserta $attempt): void
     {
         $attempt->loadMissing(['jadwal.bankSoal', 'jawaban']);

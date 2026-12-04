@@ -46,7 +46,8 @@
                 ]],
                 ['type' => 'group', 'title' => 'Operasional Ujian', 'icon' => 'fa-calendar-days', 'open' => request()->routeIs('portal.schedules.*') || request()->routeIs('portal.monitoring.*') || $featureActive('monitoring'), 'items' => [
                     ['label' => 'Jadwal & Sesi', 'icon' => 'fa-calendar-check', 'href' => route('portal.schedules.index'), 'active' => request()->routeIs('portal.schedules.*')],
-                    ['label' => 'Monitoring Peserta', 'icon' => 'fa-desktop', 'href' => route('portal.monitoring.index'), 'active' => request()->routeIs('portal.monitoring.*')],
+                    ['label' => 'Monitoring Peserta', 'icon' => 'fa-desktop', 'href' => route('portal.monitoring.index'), 'active' => request()->routeIs('portal.monitoring.index')],
+                    ['label' => 'Sesi Login Siswa', 'icon' => 'fa-user', 'href' => route('portal.monitoring.students.index'), 'active' => request()->routeIs('portal.monitoring.students.*')],
                 ]],
                 ['type' => 'group', 'title' => 'Evaluasi & Laporan', 'icon' => 'fa-chart-column', 'open' => $featureActive('reports'), 'items' => [
                     ['label' => 'Rekap Nilai', 'icon' => 'fa-chart-column', 'href' => route('portal.reports.index'), 'active' => request()->routeIs('portal.reports.*')],

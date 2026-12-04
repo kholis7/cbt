@@ -7,7 +7,7 @@
         $waktuSekarang = now();
         $statusWaktu = $waktuSekarang->lt($schedule->waktu_mulai)
             ? 'BELUM DIMULAI'
-            : ($waktuSekarang->gt($schedule->waktu_selesai) ? 'WAKTU HABIS' : 'WAKTU BERJALAN');
+            : ($expired ? 'WAKTU HABIS' : 'WAKTU BERJALAN');
         $statusWaktuStyle = $statusWaktu === 'WAKTU BERJALAN'
             ? 'bg-emerald-100 text-emerald-800'
             : ($statusWaktu === 'WAKTU HABIS' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800');
@@ -48,7 +48,18 @@
         @endforeach
     </div>
 
+    @if (session('status'))
+        <p role="status" class="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{{ session('status') }}</p>
+    @endif
+    @error('konfirmasi')
+        <p role="alert" class="mb-4 text-sm text-red-700">{{ $message }}</p>
+    @enderror
     <div class="mb-5 flex flex-wrap gap-2">
+        <form method="POST" action="{{ route('portal.schedules.participants.finish', $schedule) }}" onsubmit="return confirm('Selesaikan semua peserta yang sudah mulai, termasuk sesi terkunci? Jawaban tersimpan akan dinilai dan pengerjaan tidak bisa dilanjutkan.')">
+            @csrf
+            <input type="hidden" name="konfirmasi" value="1">
+            <button type="submit" class="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white">Selesai Semua</button>
+        </form>
         <a href="{{ route('portal.print.attendance', ['jadwal_id' => $schedule->id]) }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cetak Absensi</a>
         <a href="{{ route('portal.print.minutes', ['jadwal_id' => $schedule->id]) }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cetak Berita Acara</a>
         <a href="{{ route('portal.print.grades', ['jadwal_id' => $schedule->id]) }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cetak Nilai</a>
@@ -57,7 +68,7 @@
 
     <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-            <p class="text-sm font-semibold text-slate-700">Peserta yang ditetapkan pada jadwal ini</p>
+            <p class="text-sm font-semibold text-slate-700">{{ $expired ? 'Semua peserta pada jadwal ini' : 'Peserta yang sedang mengerjakan' }}</p>
             <form method="GET" action="{{ route('portal.schedules.participants', $schedule) }}" class="flex items-center gap-2 text-sm">
                 <label for="per_halaman" class="text-xs text-slate-500">Tampilkan</label>
                 <select id="per_halaman" name="per_halaman" onchange="this.form.submit()" class="rounded-lg border border-slate-300 px-2.5 py-1.5">
@@ -114,7 +125,7 @@
                             <td class="px-4 py-3"><span class="rounded-full px-2.5 py-1 text-xs font-bold {{ $badgeStyle }}">{{ $statusLabel }}</span></td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="px-4 py-12 text-center text-sm text-slate-500">Belum ada peserta pada jadwal ini.</td></tr>
+                        <tr><td colspan="7" class="px-4 py-12 text-center text-sm text-slate-500">{{ $expired ? 'Belum ada peserta pada jadwal ini.' : 'Tidak ada peserta yang sedang mengerjakan.' }}</td></tr>
                     @endforelse
                 </tbody>
             </table>

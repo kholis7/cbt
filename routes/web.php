@@ -111,6 +111,7 @@ Route::middleware(['auth', 'peran:admin'])
         Route::get('/create', 'create')->name('create');
         Route::post('/', 'store')->name('store');
         Route::get('/{schedule}/peserta', 'participants')->whereNumber('schedule')->name('participants');
+        Route::post('/{schedule}/peserta/selesai-semua', 'finishParticipants')->whereNumber('schedule')->name('participants.finish');
         Route::get('/{schedule}/edit', 'edit')->whereNumber('schedule')->name('edit');
         Route::put('/{schedule}', 'update')->whereNumber('schedule')->name('update');
         Route::delete('/{schedule}', 'destroy')->whereNumber('schedule')->name('destroy');
@@ -124,6 +125,7 @@ Route::middleware(['auth', 'peran:admin'])
         Route::get('/', 'index')->name('index');
         Route::post('/{ujianPeserta}/buka-kunci', 'unlock')->whereNumber('ujianPeserta')->name('unlock');
         Route::post('/{ujianPeserta}/akhiri-login', 'endLogin')->whereNumber('ujianPeserta')->name('end-login');
+        Route::get('/siswa', 'studentLogins')->name('students.index');
         Route::post('/siswa/{siswaId}/akhiri-login', 'endStudentLogin')->whereNumber('siswaId')->name('students.end-login');
         Route::post('/{ujianPeserta}/reset', 'reset')->whereNumber('ujianPeserta')->name('reset');
     });

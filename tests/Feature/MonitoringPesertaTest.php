@@ -158,6 +158,21 @@ class MonitoringPesertaTest extends TestCase
         ]);
     }
 
+    public function test_student_login_pagination_shows_numbered_links_and_preserves_search(): void
+    {
+        foreach (range(1, 21) as $number) {
+            $this->createPengguna('siswa', 'pagination-siswa-'.$number);
+        }
+
+        $this->actingAs($this->admin)->get(route('portal.monitoring.students.index', ['cari_login' => 'pagination-siswa']))
+            ->assertOk()
+            ->assertSee('aria-current="page" aria-label="Halaman 1"', false)
+            ->assertSee('aria-label="Halaman 2"', false)
+            ->assertSee('cari_login=pagination-siswa&amp;login_page=2', false)
+            ->assertDontSee('pagination.previous')
+            ->assertDontSee('pagination.next');
+    }
+
     public function test_proctor_can_find_and_end_login_before_a_student_starts_an_exam(): void
     {
         $student = $this->createPengguna('siswa', 'siswa-login-tanpa-ujian');
@@ -166,17 +181,16 @@ class MonitoringPesertaTest extends TestCase
             'active_login_expires_at' => now()->addHour(),
         ])->save();
 
-        $index = route('portal.monitoring.index');
+        $index = route('portal.monitoring.students.index');
         $endLogin = route('portal.monitoring.students.end-login', $student->id);
         $this->actingAs($this->guru)->post($endLogin)->assertForbidden();
         $this->actingAs($this->admin)->get($index)->assertOk()
-            ->assertViewHas('peserta', fn ($participants) => $participants->isEmpty())
             ->assertViewHas('studentLogins', fn ($users) => $users->contains('id', $student->id))
             ->assertSee($endLogin)->assertSee('Login aktif');
 
         $this->post($endLogin)->assertRedirect($index);
         $this->assertNull($student->fresh()->active_login_token);
-        $this->get(route('portal.monitoring.index', ['cari_login' => $student->username]))->assertOk()
+        $this->get(route('portal.monitoring.students.index', ['cari_login' => $student->username]))->assertOk()
             ->assertSee($student->username)->assertSee('Tidak ada sesi aktif')->assertDontSee($endLogin);
     }
 

@@ -10,6 +10,7 @@ use App\Models\PengaturanSistem;
 use App\Models\Pengguna;
 use App\Models\SesiUjian;
 use App\Models\UjianPeserta;
+use App\Services\PenilaianService;
 use App\Services\TokenUjianService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -174,12 +175,14 @@ class JadwalUjianController extends Controller
             ->with('status', 'Jadwal ujian berhasil dihapus.');
     }
 
-    public function participants(Request $request, JadwalUjian $schedule): View
+    public function participants(Request $request, JadwalUjian $schedule, PenilaianService $grading): View
     {
         $validated = $request->validate([
             'per_halaman' => ['nullable', 'integer', 'in:10,20,25,100'],
         ]);
         $perHalaman = (int) ($validated['per_halaman'] ?? 10);
+        $grading->finishPending(UjianPeserta::query()->where('jadwal_id', $schedule->id));
+        $expired = now()->gte($schedule->waktu_selesai);
         $schedule->load(['bankSoal.mataPelajaran', 'jenisUjian', 'sesi']);
         $peserta = $schedule->peserta()
             ->select('ujian_peserta.*')
@@ -190,11 +193,24 @@ class JadwalUjianController extends Controller
                 'jawaban',
             ])
             ->join('pengguna', 'ujian_peserta.siswa_id', '=', 'pengguna.id')
-            ->orderBy('pengguna.nama')
+            ->leftJoin('kelas', 'pengguna.kelas_id', '=', 'kelas.id')
+            ->when(! $expired, fn ($query) => $query->whereNotNull('ujian_peserta.mulai_pada')->where('ujian_peserta.status', 'Mengerjakan'))
+            ->orderBy('kelas.nama')
+            ->orderByRaw("CASE WHEN ujian_peserta.status = 'Selesai' THEN 0 ELSE 1 END")
+            ->orderBy('pengguna.nama')->orderBy('ujian_peserta.id')
             ->paginate($perHalaman)
             ->withQueryString();
 
-        return view('jadwal-ujian.peserta', compact('schedule', 'peserta', 'perHalaman'));
+        return view('jadwal-ujian.peserta', compact('schedule', 'peserta', 'perHalaman', 'expired'));
+    }
+
+    public function finishParticipants(Request $request, JadwalUjian $schedule, PenilaianService $grading): RedirectResponse
+    {
+        $request->validate(['konfirmasi' => ['required', 'accepted']]);
+        $count = $grading->finishPending(UjianPeserta::query()->where('jadwal_id', $schedule->id), $request->user()->nama);
+
+        return redirect()->route('portal.schedules.participants', $schedule)
+            ->with('status', "{$count} pengerjaan peserta diselesaikan dengan jawaban yang sudah tersimpan.");
     }
 
     private function validatedSchedule(Request $request, ?JadwalUjian $schedule = null): array

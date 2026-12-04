@@ -30,6 +30,7 @@ class UjianSiswaController extends Controller
 
     public function index(Request $request): View
     {
+        $this->gradingService->finishPending(UjianPeserta::query()->where('siswa_id', $request->user()->id));
         $today = today()->toDateString();
         $now = now();
         $attempts = UjianPeserta::query()
@@ -124,14 +125,15 @@ class UjianSiswaController extends Controller
             return redirect()->route('portal.student-exams.index')
                 ->with('status', 'Ujian ini sudah selesai dikerjakan.');
         }
-        if ($attempt->status === 'Terkunci') {
-            return view('ujian-siswa.locked', compact('attempt'));
-        }
         if (now()->gte($this->deadline($attempt))) {
             $this->finishAutomatically($attempt->id);
 
             return redirect()->route('portal.student-exams.index')
                 ->with('status', 'Waktu ujian habis. Jawaban terakhir yang tersimpan telah dikumpulkan.');
+        }
+
+        if ($attempt->status === 'Terkunci') {
+            return view('ujian-siswa.locked', compact('attempt'));
         }
 
         $validated = $request->validate([
@@ -340,13 +342,7 @@ class UjianSiswaController extends Controller
                 ]);
             }
 
-            $attempt->update([
-                'status' => 'Selesai',
-                'selesai_pada' => now(),
-                'fokus_hilang_pada' => null,
-                'heartbeat_terakhir' => now(),
-            ]);
-            $this->gradingService->finalizeAttempt($attempt);
+            $this->gradingService->finishAttempt($attempt);
             $this->logActivity('Sistem', 'Mengumpulkan jawaban ujian peserta '.$attempt->siswa->nama, 'success');
 
             return 'finished';
@@ -389,13 +385,13 @@ class UjianSiswaController extends Controller
         if ($attempt->status === 'Selesai' || ! $attempt->mulai_pada) {
             return 'finished';
         }
-        if ($attempt->status === 'Terkunci') {
-            return 'locked';
-        }
         if (now()->gte($this->deadline($attempt))) {
             $this->finish($attempt);
 
             return 'finished';
+        }
+        if ($attempt->status === 'Terkunci') {
+            return 'locked';
         }
         return 'active';
     }
@@ -416,40 +412,18 @@ class UjianSiswaController extends Controller
 
     private function finishAutomatically(int $participantId): void
     {
-        DB::transaction(function () use ($participantId) {
-            $attempt = UjianPeserta::query()
-                ->with(['jadwal', 'siswa'])
-                ->lockForUpdate()
-                ->findOrFail($participantId);
-            if ($attempt->status !== 'Mengerjakan' || ! $attempt->mulai_pada) {
-                return;
-            }
-            if (now()->lt($this->deadline($attempt))) {
-                return;
-            }
-
-            $this->finish($attempt);
-        });
+        $this->gradingService->finishPending(UjianPeserta::query()->whereKey($participantId));
     }
 
     private function finish(UjianPeserta $attempt): void
     {
-        $attempt->update([
-            'status' => 'Selesai',
-            'selesai_pada' => now(),
-            'fokus_hilang_pada' => null,
-            'heartbeat_terakhir' => now(),
-        ]);
-        $this->gradingService->finalizeAttempt($attempt);
+        $this->gradingService->finishAttempt($attempt);
         $this->logActivity('Sistem', 'Mengumpulkan jawaban ujian peserta '.$attempt->siswa->nama.' karena waktu habis', 'info');
     }
 
     private function deadline(UjianPeserta $attempt): Carbon
     {
-        $scheduleEnd = $attempt->jadwal->waktu_selesai;
-        $attemptEnd = $attempt->mulai_pada->copy()->addMinutes($attempt->jadwal->lama_menit);
-
-        return $scheduleEnd->lessThan($attemptEnd) ? $scheduleEnd : $attemptEnd;
+        return $this->gradingService->deadline($attempt);
     }
 
     private function logActivity(string $aktor, string $aksi, string $tipe): void

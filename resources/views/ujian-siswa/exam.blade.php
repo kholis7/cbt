@@ -355,12 +355,12 @@
                 });
             });
 
-            const submitExam = async () => {
+            const submitExam = async (deadlineReached = false) => {
                 if (submitting) return;
                 submitting = true;
                 const feedback = document.getElementById('exam-submit-feedback');
                 feedback.hidden = true;
-                if (!await saveCurrent()) {
+                if (!deadlineReached && !await saveCurrent()) {
                     submitting = false;
                     return;
                 }
@@ -476,7 +476,7 @@
                         button.classList.remove('cursor-not-allowed', 'opacity-50');
                     });
                 }
-                if (remaining <= 0) submitExam();
+                if (remaining <= 0) submitExam(true);
             };
             tick();
             window.setInterval(tick, 1000);

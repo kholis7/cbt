@@ -124,6 +124,7 @@ Route::middleware(['auth', 'peran:admin'])
         Route::get('/', 'index')->name('index');
         Route::post('/{ujianPeserta}/buka-kunci', 'unlock')->whereNumber('ujianPeserta')->name('unlock');
         Route::post('/{ujianPeserta}/akhiri-login', 'endLogin')->whereNumber('ujianPeserta')->name('end-login');
+        Route::post('/siswa/{siswaId}/akhiri-login', 'endStudentLogin')->whereNumber('siswaId')->name('students.end-login');
         Route::post('/{ujianPeserta}/reset', 'reset')->whereNumber('ujianPeserta')->name('reset');
     });
 

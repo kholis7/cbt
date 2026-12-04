@@ -158,6 +158,28 @@ class MonitoringPesertaTest extends TestCase
         ]);
     }
 
+    public function test_proctor_can_find_and_end_login_before_a_student_starts_an_exam(): void
+    {
+        $student = $this->createPengguna('siswa', 'siswa-login-tanpa-ujian');
+        $student->forceFill([
+            'active_login_token' => '2b4a5e2b-5265-497b-a77c-d49e1d3938d4',
+            'active_login_expires_at' => now()->addHour(),
+        ])->save();
+
+        $index = route('portal.monitoring.index');
+        $endLogin = route('portal.monitoring.students.end-login', $student->id);
+        $this->actingAs($this->guru)->post($endLogin)->assertForbidden();
+        $this->actingAs($this->admin)->get($index)->assertOk()
+            ->assertViewHas('peserta', fn ($participants) => $participants->isEmpty())
+            ->assertViewHas('studentLogins', fn ($users) => $users->contains('id', $student->id))
+            ->assertSee($endLogin)->assertSee('Login aktif');
+
+        $this->post($endLogin)->assertRedirect($index);
+        $this->assertNull($student->fresh()->active_login_token);
+        $this->get(route('portal.monitoring.index', ['cari_login' => $student->username]))->assertOk()
+            ->assertSee($student->username)->assertSee('Tidak ada sesi aktif')->assertDontSee($endLogin);
+    }
+
     public function test_proctor_can_end_login_and_student_can_continue_on_a_new_device(): void
     {
         $participant = $this->createParticipant(['mulai_pada' => now()->subMinutes(2)]);

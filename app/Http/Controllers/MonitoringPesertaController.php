@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\LogAktivitas;
 use App\Models\Pengguna;
 use App\Models\UjianPeserta;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,7 @@ class MonitoringPesertaController extends Controller
     {
         $validated = $request->validate([
             'per_halaman' => ['nullable', 'integer', 'in:10,25,50,100'],
+            'cari_login' => ['nullable', 'string', 'max:100'],
         ]);
         $perHalaman = (int) ($validated['per_halaman'] ?? 10);
         $peserta = UjianPeserta::query()
@@ -33,7 +35,20 @@ class MonitoringPesertaController extends Controller
             ->paginate($perHalaman)
             ->withQueryString();
 
-        return view('monitoring-peserta.index', compact('peserta', 'perHalaman'));
+        $cariLogin = $validated['cari_login'] ?? null;
+        $studentLogins = Pengguna::query()
+            ->where('peran', 'siswa')
+            ->with('kelas:id,nama')
+            ->when($cariLogin !== null, fn (Builder $query) => $query->where(fn (Builder $student) => $student
+                ->where('nama', 'like', "%{$cariLogin}%")
+                ->orWhere('username', 'like', "%{$cariLogin}%")
+                ->orWhere('no_peserta', 'like', "%{$cariLogin}%")))
+            ->when($cariLogin === null, fn (Builder $query) => $query
+                ->whereNotNull('active_login_token')->where('active_login_expires_at', '>', now()))
+            ->orderBy('nama')->orderBy('id')
+            ->paginate(20, pageName: 'login_page')->withQueryString();
+
+        return view('monitoring-peserta.index', compact('peserta', 'perHalaman', 'studentLogins', 'cariLogin'));
     }
 
     public function unlock(Request $request, UjianPeserta $ujianPeserta): RedirectResponse
@@ -64,8 +79,13 @@ class MonitoringPesertaController extends Controller
 
     public function endLogin(Request $request, UjianPeserta $ujianPeserta): RedirectResponse
     {
-        DB::transaction(function () use ($request, $ujianPeserta) {
-            $siswa = Pengguna::query()->where('peran', 'siswa')->lockForUpdate()->findOrFail($ujianPeserta->siswa_id);
+        return $this->endStudentLogin($request, $ujianPeserta->siswa_id);
+    }
+
+    public function endStudentLogin(Request $request, int $siswaId): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $siswaId) {
+            $siswa = Pengguna::query()->where('peran', 'siswa')->lockForUpdate()->findOrFail($siswaId);
             $siswa->forceFill([
                 'active_login_token' => null,
                 'active_login_expires_at' => null,

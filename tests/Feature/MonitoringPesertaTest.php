@@ -129,6 +129,26 @@ class MonitoringPesertaTest extends TestCase
             ->assertDontSee($belumMulai->nama);
     }
 
+    public function test_completed_attempt_disappears_from_monitoring_when_schedule_ends(): void
+    {
+        $participant = $this->createParticipant([
+            'mulai_pada' => now()->subMinutes(15),
+            'selesai_pada' => now()->subMinute(),
+            'status' => 'Selesai',
+        ]);
+        $this->siswa->forceFill([
+            'active_login_token' => (string) \Illuminate\Support\Str::uuid(),
+            'active_login_expires_at' => now()->addHours(2),
+        ])->save();
+
+        $url = route('portal.monitoring.index');
+        $this->actingAs($this->admin)->get($url)->assertOk()->assertSee($this->siswa->nama);
+        $this->travel(61)->minutes();
+        $this->get($url)->assertOk()->assertDontSee($this->siswa->nama);
+        $this->get(route('portal.monitoring.students.index'))->assertOk()->assertSee($this->siswa->nama);
+        $this->assertModelExists($participant);
+    }
+
     public function test_proctor_can_unlock_session_without_resetting_answers_or_progress(): void
     {
         $participant = $this->createParticipant([

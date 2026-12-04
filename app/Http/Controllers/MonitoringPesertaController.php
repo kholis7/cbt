@@ -23,8 +23,14 @@ class MonitoringPesertaController extends Controller
         ]);
         $perHalaman = (int) ($validated['per_halaman'] ?? 10);
         $grading->finishPending(UjianPeserta::query());
+        $now = now();
         $peserta = UjianPeserta::query()
             ->whereNotNull('mulai_pada')
+            ->where(fn (Builder $query) => $query
+                ->whereIn('status', ['Mengerjakan', 'Terkunci'])
+                ->orWhereHas('jadwal', fn (Builder $schedule) => $schedule->where('status_aktif', true)
+                    ->where('waktu_mulai', '<=', $now)
+                    ->where('waktu_selesai', '>', $now)))
             ->withCount('jawaban')
             ->with([
                 'siswa.kelas',

@@ -112,7 +112,7 @@
                     @empty
                         <tr>
                             <td colspan="7" class="px-4 py-12 text-center">
-                                <p class="font-semibold text-slate-700">Belum ada sesi ujian yang dimulai.</p>
+                                <p class="font-semibold text-slate-700">Tidak ada pengerjaan pada jadwal yang sedang dipantau.</p>
                                 <p class="mt-1 text-sm text-slate-500">Peserta akan muncul di sini setelah mulai mengerjakan ujian.</p>
                             </td>
                         </tr>

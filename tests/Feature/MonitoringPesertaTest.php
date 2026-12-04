@@ -158,6 +158,56 @@ class MonitoringPesertaTest extends TestCase
         ]);
     }
 
+    public function test_bulk_end_login_respects_applied_class_filter_and_preserves_answers(): void
+    {
+        $outside = $this->createPengguna('siswa', 'siswa-luar-filter');
+        foreach ([$this->siswa, $outside, $this->guru] as $user) {
+            $user->forceFill([
+                'active_login_token' => (string) \Illuminate\Support\Str::uuid(),
+                'active_login_expires_at' => now()->addHour(),
+            ])->save();
+        }
+        $answer = $this->createAnswer($this->createParticipant(['mulai_pada' => now()]));
+        $filters = ['kelas_id' => $this->siswa->kelas_id];
+        $url = route('portal.monitoring.students.end-all');
+        $index = route('portal.monitoring.students.index', $filters);
+
+        $this->actingAs($this->guru)->post($url, $filters + ['konfirmasi' => 1])->assertForbidden();
+        $this->actingAs($this->admin)->get($index)->assertOk()
+            ->assertSeeInOrder(['No.', 'Nama Siswa', 'No. Peserta', 'Kelas', 'Status Login', 'Aksi'])
+            ->assertSee('Akhiri Semua Sesi (1)')->assertDontSee($outside->nama);
+        $this->from($index)->post($url, $filters)->assertSessionHasErrors('konfirmasi');
+        $this->post($url, $filters + ['konfirmasi' => 1])->assertRedirect($index)->assertSessionHas('status');
+        $this->assertNull($this->siswa->fresh()->active_login_token);
+        $this->assertTrue($outside->fresh()->hasActiveLogin());
+        $this->assertTrue($this->guru->fresh()->hasActiveLogin());
+        $this->assertModelExists($answer);
+    }
+
+    public function test_admin_can_end_only_marked_student_logins(): void
+    {
+        $second = $this->createPengguna('siswa', 'siswa-pilihan-kedua');
+        $unselected = $this->createPengguna('siswa', 'siswa-tidak-dipilih');
+        foreach ([$this->siswa, $second, $unselected, $this->guru] as $user) {
+            $user->forceFill([
+                'active_login_token' => (string) \Illuminate\Support\Str::uuid(),
+                'active_login_expires_at' => now()->addHour(),
+            ])->save();
+        }
+
+        $url = route('portal.monitoring.students.end-selected');
+        $this->actingAs($this->admin)->get(route('portal.monitoring.students.index'))->assertOk()
+            ->assertSee('Akhiri Sesi Terpilih')->assertSee('name="selected_students[]"', false);
+        $this->post($url)->assertSessionHasErrors('selected_students');
+        $this->post($url, ['selected_students' => [$this->siswa->id, $second->id, $this->guru->id]])
+            ->assertRedirect(route('portal.monitoring.students.index'))->assertSessionHasNoErrors();
+
+        $this->assertFalse($this->siswa->fresh()->hasActiveLogin());
+        $this->assertFalse($second->fresh()->hasActiveLogin());
+        $this->assertTrue($unselected->fresh()->hasActiveLogin());
+        $this->assertTrue($this->guru->fresh()->hasActiveLogin());
+    }
+
     public function test_student_login_pagination_shows_numbered_links_and_preserves_search(): void
     {
         foreach (range(1, 21) as $number) {
@@ -191,7 +241,7 @@ class MonitoringPesertaTest extends TestCase
         $this->post($endLogin)->assertRedirect($index);
         $this->assertNull($student->fresh()->active_login_token);
         $this->get(route('portal.monitoring.students.index', ['cari_login' => $student->username]))->assertOk()
-            ->assertSee($student->username)->assertSee('Tidak ada sesi aktif')->assertDontSee($endLogin);
+            ->assertSee($student->nama)->assertSee('Tidak ada sesi aktif')->assertDontSee($endLogin);
     }
 
     public function test_proctor_can_end_login_and_student_can_continue_on_a_new_device(): void

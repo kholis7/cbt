@@ -126,6 +126,8 @@ Route::middleware(['auth', 'peran:admin'])
         Route::post('/{ujianPeserta}/buka-kunci', 'unlock')->whereNumber('ujianPeserta')->name('unlock');
         Route::post('/{ujianPeserta}/akhiri-login', 'endLogin')->whereNumber('ujianPeserta')->name('end-login');
         Route::get('/siswa', 'studentLogins')->name('students.index');
+        Route::post('/siswa/akhiri-semua', 'endAllStudentLogins')->name('students.end-all');
+        Route::post('/siswa/akhiri-terpilih', 'endSelectedStudentLogins')->name('students.end-selected');
         Route::post('/siswa/{siswaId}/akhiri-login', 'endStudentLogin')->whereNumber('siswaId')->name('students.end-login');
         Route::post('/{ujianPeserta}/reset', 'reset')->whereNumber('ujianPeserta')->name('reset');
     });

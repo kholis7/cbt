@@ -236,6 +236,25 @@ class StudentExamFlowTest extends TestCase
         ])->assertUnprocessable();
     }
 
+    public function test_heartbeat_updates_activity_without_saving_an_answer(): void
+    {
+        $attempt = $this->startAttempt();
+        $lastHeartbeat = $attempt->fresh()->heartbeat_terakhir;
+        $this->travel(1)->minutes();
+
+        $this->actingAs($this->siswa)
+            ->postJson(route('portal.student-exams.heartbeat', $attempt))
+            ->assertOk()
+            ->assertJson(['status' => 'active']);
+
+        $this->assertTrue($attempt->fresh()->heartbeat_terakhir->gt($lastHeartbeat));
+        $this->assertSame(0, $attempt->jawaban()->count());
+
+        $this->actingAs($this->siswaLain)
+            ->postJson(route('portal.student-exams.heartbeat', $attempt))
+            ->assertNotFound();
+    }
+
     public function test_empty_question_composition_falls_back_to_all_bank_questions(): void
     {
         $this->bank->update(['komposisi_json' => []]);

@@ -35,6 +35,7 @@
     @endif
 
     <div id="exam-page"
+        data-heartbeat-url="{{ route('portal.student-exams.heartbeat', $attempt) }}"
         data-answer-url="{{ route('portal.student-exams.answer.save', $attempt) }}"
         data-focus-start-url="{{ route('portal.student-exams.focus.start', $attempt) }}"
         data-focus-check-url="{{ route('portal.student-exams.focus.check', $attempt) }}"
@@ -47,7 +48,7 @@
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div>
                 <p class="text-xs font-bold uppercase tracking-wider text-blue-700">{{ $attempt->jadwal->bankSoal->kode_bank }} · {{ $attempt->jadwal->bankSoal->mataPelajaran->nama_mapel }}</p>
-                <p id="save-status" role="status" class="mt-1 text-xs font-medium text-slate-500">Autosave aktif · heartbeat menunggu</p>
+                <p id="save-status" role="status" class="mt-1 text-xs font-medium text-slate-500">Autosave aktif</p>
             </div>
             <div class="flex flex-wrap items-center gap-3">
                 <button id="exam-fullscreen" type="button" hidden class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50">Layar Penuh</button>
@@ -213,7 +214,9 @@
             const serverNow = Number(page.dataset.serverNow);
             const pageLoadedAt = performance.now();
             let savePromise = null;
-            let saveQueued = false;
+            let saveTimer = null;
+            let retryDelay = 2000;
+            let lastHeartbeatAt = performance.now();
             let focusTimer = null;
             let hiddenSince = null;
             let focusPromise = Promise.resolve();
@@ -309,28 +312,47 @@
                 }
                 return true;
             };
+            const answerSnapshot = () => JSON.stringify({
+                butir_soal_id: Number(form.dataset.questionId),
+                jawaban: collectAnswer(),
+                is_ragu: document.getElementById('is-ragu').checked
+            });
+            let savedSnapshot = answerSnapshot();
+
+            const retrySave = () => {
+                window.clearTimeout(saveTimer);
+                saveTimer = window.setTimeout(saveCurrent, retryDelay);
+                retryDelay = Math.min(retryDelay * 2, 30000);
+            };
             const saveCurrent = () => {
-                if (savePromise) {
-                    saveQueued = true;
-                    return savePromise;
-                }
+                window.clearTimeout(saveTimer);
+                if (savePromise) return savePromise;
+                if (answerSnapshot() === savedSnapshot) return Promise.resolve(true);
+
                 savePromise = (async () => {
-                    do {
-                        saveQueued = false;
-                        const response = await postJson(page.dataset.answerUrl, {
-                            butir_soal_id: Number(form.dataset.questionId),
-                            jawaban: collectAnswer(),
-                            is_ragu: document.getElementById('is-ragu').checked
-                        });
+                    let snapshot = answerSnapshot();
+                    while (snapshot !== savedSnapshot) {
+                        const response = await postJson(page.dataset.answerUrl, JSON.parse(snapshot));
                         if (!await followServerState(response)) {
+                            savedSnapshot = null;
+                            if (response.status >= 500 || response.status === 429) retrySave();
                             return false;
                         }
+
                         const saved = await response.json();
-                        setStatus(`Tersimpan ${new Date(saved.saved_at).toLocaleTimeString('id-ID')} · heartbeat OK`);
-                    } while (saveQueued);
+                        savedSnapshot = snapshot;
+                        retryDelay = 2000;
+                        lastHeartbeatAt = performance.now();
+                        snapshot = answerSnapshot();
+                        if (snapshot === savedSnapshot) {
+                            setStatus(`Tersimpan ${new Date(saved.saved_at).toLocaleTimeString('id-ID')}`);
+                        }
+                    }
                     return true;
-                })().catch((error) => {
-                    setStatus('Autosave gagal: periksa koneksi internet Anda.', true);
+                })().catch(() => {
+                    savedSnapshot = null;
+                    setStatus('Jawaban belum tersimpan. Sistem akan mencoba lagi.', true);
+                    retrySave();
                     return false;
                 }).finally(() => {
                     savePromise = null;
@@ -338,13 +360,36 @@
                 return savePromise;
             };
             const scheduleSave = () => {
-                window.clearTimeout(window.examSaveDebounce);
-                window.examSaveDebounce = window.setTimeout(saveCurrent, 700);
+                if (!savePromise && answerSnapshot() === savedSnapshot) {
+                    window.clearTimeout(saveTimer);
+                    setStatus('Jawaban tidak berubah.');
+                    return;
+                }
+                setStatus('Jawaban belum tersimpan.', true);
+                window.clearTimeout(saveTimer);
+                saveTimer = window.setTimeout(saveCurrent, 700);
             };
             form.addEventListener('input', scheduleSave);
             form.addEventListener('change', scheduleSave);
-            document.getElementById('is-ragu').addEventListener('change', scheduleSave);
-            window.setInterval(saveCurrent, 10000);
+            if (!form.contains(document.getElementById('is-ragu'))) {
+                document.getElementById('is-ragu').addEventListener('change', scheduleSave);
+            }
+
+            const heartbeatInterval = 60000;
+            window.setInterval(async () => {
+                if (savePromise || submitting || document.hidden || remainingSeconds(page.dataset.deadline) === 0
+                    || performance.now() - lastHeartbeatAt < heartbeatInterval) return;
+
+                lastHeartbeatAt = performance.now();
+                try {
+                    const response = await postJson(page.dataset.heartbeatUrl, {});
+                    if (response.status === 423 || response.status === 409) {
+                        await followServerState(response);
+                    }
+                } catch {
+                    // Retry the heartbeat on the next interval.
+                }
+            }, heartbeatInterval);
 
             document.querySelectorAll('[data-navigate-question]').forEach((link) => {
                 link.addEventListener('click', async (event) => {

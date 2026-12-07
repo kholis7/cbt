@@ -178,6 +178,7 @@ Route::middleware(['auth', 'peran:siswa'])
         Route::get('/', 'index')->name('index');
         Route::post('/{schedule}/mulai', 'start')->whereNumber('schedule')->name('start');
         Route::get('/sesi/{ujianPeserta}', 'show')->whereNumber('ujianPeserta')->name('show');
+        Route::post('/sesi/{ujianPeserta}/heartbeat', 'heartbeat')->whereNumber('ujianPeserta')->name('heartbeat');
         Route::post('/sesi/{ujianPeserta}/jawaban', 'saveAnswer')->whereNumber('ujianPeserta')->name('answer.save');
         Route::post('/sesi/{ujianPeserta}/fokus/mulai', 'focusStart')->whereNumber('ujianPeserta')->name('focus.start');
         Route::post('/sesi/{ujianPeserta}/fokus/periksa', 'focusCheck')->whereNumber('ujianPeserta')->name('focus.check');

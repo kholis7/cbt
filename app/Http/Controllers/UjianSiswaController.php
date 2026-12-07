@@ -232,6 +232,25 @@ class UjianSiswaController extends Controller
         };
     }
 
+    public function heartbeat(Request $request, UjianPeserta $ujianPeserta): JsonResponse
+    {
+        $state = DB::transaction(function () use ($request, $ujianPeserta) {
+            $attempt = $this->lockedParticipant($ujianPeserta, $request->user()->id);
+            $state = $this->activeAttemptState($attempt);
+            if ($state === 'active') {
+                $attempt->update(['heartbeat_terakhir' => now()]);
+            }
+
+            return $state;
+        });
+
+        return match ($state) {
+            'locked' => response()->json(['status' => 'locked'], 423),
+            'finished' => response()->json(['status' => 'finished'], 409),
+            default => response()->json(['status' => 'active']),
+        };
+    }
+
     public function focusStart(Request $request, UjianPeserta $ujianPeserta): JsonResponse
     {
         $result = DB::transaction(function () use ($request, $ujianPeserta) {

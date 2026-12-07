@@ -34,3 +34,7 @@ yarn-error.log
 /.test-runtime/
 /.env.*
 !/.env.example
+
+# Local hosting diagnostics
+/laravel.log
+/rekap-log.csv

@@ -41,7 +41,9 @@ class JadwalUjianController extends Controller
                         ->orWhereHas('mataPelajaran', fn (Builder $mapelQuery) => $mapelQuery->where('nama_mapel', 'like', '%'.$search.'%'));
                 })->orWhereHas('jenisUjian', fn (Builder $jenisQuery) => $jenisQuery->where('nama', 'like', '%'.$search.'%'));
             })
-            ->orderByDesc('waktu_mulai')
+            ->orderByRaw('CASE WHEN waktu_selesai <= ? THEN 1 ELSE 0 END', [now()])
+            ->orderBy('waktu_mulai')
+            ->orderBy('id')
             ->paginate($perHalaman)
             ->withQueryString();
         $token = $this->tokenService->activeToken();

@@ -345,6 +345,25 @@ class JadwalUjianManagementTest extends TestCase
         Carbon::setTestNow();
     }
 
+    public function test_schedule_list_orders_running_and_upcoming_exams_before_ended_exams(): void
+    {
+        Carbon::setTestNow('2026-12-07 10:00:00');
+        $createSchedule = fn (string $start, string $end) => JadwalUjian::query()->create(
+            $this->schedulePayload(['waktu_mulai' => $start, 'waktu_selesai' => $end])
+        );
+
+        $later = $createSchedule('2026-12-14 08:00:00', '2026-12-14 09:00:00');
+        $ended = $createSchedule('2026-12-07 09:00:00', '2026-12-07 10:00:00');
+        $next = $createSchedule('2026-12-07 10:30:00', '2026-12-07 11:30:00');
+        $running = $createSchedule('2026-12-07 09:30:00', '2026-12-07 10:30:00');
+
+        $response = $this->actingAs($this->admin)->get(route('portal.schedules.index'))->assertOk();
+        $this->assertSame(
+            [$running->id, $next->id, $later->id, $ended->id],
+            $response->viewData('jadwal')->getCollection()->modelKeys(),
+        );
+    }
+
     public function test_only_admin_can_access_schedule_management(): void
     {
         $this->actingAs($this->guru)

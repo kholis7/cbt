@@ -51,8 +51,20 @@ class UjianSiswaController extends Controller
                     ->with('mataPelajaran'),
             ])
             ->withCount('jawaban')
-            ->orderByDesc('created_at')
-            ->get();
+            ->get()
+            ->sortBy(function (UjianPeserta $attempt) use ($now): array {
+                $schedule = $attempt->jadwal;
+                $priority = match (true) {
+                    $attempt->status === 'Selesai' => 3,
+                    $schedule->status_aktif && $now->gte($schedule->waktu_mulai)
+                        && $now->lt($schedule->waktu_selesai) => 0,
+                    $now->lt($schedule->waktu_mulai) => 1,
+                    default => 2,
+                };
+                $startsAt = $schedule->waktu_mulai->getTimestamp();
+
+                return [$priority, $priority < 2 ? $startsAt : -$startsAt, $attempt->id];
+            })->values();
 
         return view('ujian-siswa.index', compact('attempts', 'today'));
     }

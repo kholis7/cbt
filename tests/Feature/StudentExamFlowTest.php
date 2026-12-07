@@ -255,6 +255,38 @@ class StudentExamFlowTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_exam_room_lists_open_and_upcoming_exams_before_completed_exams(): void
+    {
+        $this->travelTo(now()->startOfDay()->addHours(9));
+
+        $makeAttempt = function ($start, $end, array $attributes = []) {
+            $schedule = $this->jadwal->replicate()->fill([
+                'waktu_mulai' => $start,
+                'waktu_selesai' => $end,
+            ]);
+            $schedule->save();
+
+            return $this->createParticipant($schedule, $attributes);
+        };
+
+        $later = $makeAttempt(now()->addHours(3), now()->addHours(4));
+        $missed = $makeAttempt(now()->subHours(2), now()->subHour());
+        $open = $makeAttempt(now()->subMinutes(10), now()->addMinutes(50));
+        $next = $makeAttempt(now()->addHour(), now()->addHours(2));
+        $completed = $makeAttempt(now()->subHour(), now()->addMinutes(15), [
+            'status' => 'Selesai',
+            'mulai_pada' => now()->subHour(),
+            'selesai_pada' => now()->subMinutes(5),
+        ]);
+
+        $attempts = $this->actingAs($this->siswa)
+            ->get(route('portal.student-exams.index'))
+            ->assertOk()
+            ->viewData('attempts');
+
+        $this->assertSame([$open->id, $next->id, $later->id, $missed->id, $completed->id], $attempts->modelKeys());
+    }
+
     public function test_empty_question_composition_falls_back_to_all_bank_questions(): void
     {
         $this->bank->update(['komposisi_json' => []]);

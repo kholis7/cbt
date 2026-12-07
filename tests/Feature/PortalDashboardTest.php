@@ -71,7 +71,7 @@ class PortalDashboardTest extends TestCase
             ->assertSee('SMK Dinamis Nusantara')
             ->assertSee('fa-users', false)
             ->assertSee('fa-database', false)
-            ->assertSee('fa-book-open', false)
+            ->assertSee('fa-triangle-exclamation', false)
             ->assertSee('fa-book', false)
             ->assertSee('1', false)
             ->assertSee('MATA PELAJARAN')

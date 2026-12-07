@@ -7,7 +7,7 @@
         $cards = [
             ['label' => 'DATA SISWA', 'value' => number_format($jumlahSiswa), 'description' => 'Peserta terdaftar', 'icon' => 'fa-users', 'color' => 'text-emerald-600', 'surface' => 'border-emerald-200 bg-gradient-to-br from-emerald-50 to-white'],
             ['label' => 'DATA BANK SOAL', 'value' => $jumlahBankSoal === null ? '—' : number_format($jumlahBankSoal), 'description' => $jumlahBankSoal === null ? 'Modul bank soal belum tersedia' : 'Bank soal terdaftar', 'icon' => 'fa-database', 'color' => 'text-blue-600', 'surface' => 'border-blue-200 bg-gradient-to-br from-blue-50 to-white'],
-            ['label' => 'DATA NILAI', 'value' => $jumlahNilai === null ? '—' : number_format($jumlahNilai), 'description' => $jumlahNilai === null ? 'Modul nilai belum tersedia' : 'Hasil ujian terekam', 'icon' => 'fa-book-open', 'color' => 'text-amber-600', 'surface' => 'border-amber-200 bg-gradient-to-br from-amber-50 to-white'],
+            ['label' => 'BANK SOAL BELUM VALID', 'value' => $jumlahBankSoalBelumValid === null ? '—' : number_format($jumlahBankSoalBelumValid), 'description' => $jumlahBankSoalBelumValid === null ? 'Modul bank soal belum tersedia' : 'Bank soal yang perlu diperiksa', 'icon' => 'fa-triangle-exclamation', 'color' => 'text-amber-600', 'surface' => 'border-amber-200 bg-gradient-to-br from-amber-50 to-white'],
             ['label' => 'MATA PELAJARAN', 'value' => number_format($jumlahMataPelajaran), 'description' => 'Mata pelajaran terdaftar', 'icon' => 'fa-book', 'color' => 'text-violet-700', 'surface' => 'border-violet-200 bg-gradient-to-br from-violet-50 to-white'],
         ];
     @endphp

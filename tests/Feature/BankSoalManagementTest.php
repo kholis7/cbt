@@ -70,8 +70,18 @@ class BankSoalManagementTest extends TestCase
 
         $bank->update(['komposisi_json' => ['PG' => ['shown' => 1]]]);
         Storage::disk('public')->put("bank-soal/{$bank->id}/media/".hash('sha256', 'diagram.png').'.png', 'gambar');
-        $this->get(route('portal.question-banks.index'))->assertOk()->assertSee('Siap Ujian')->assertDontSee('Belum Valid');
+        $this->get(route('portal.question-banks.index'))->assertOk()->assertSee('Siap Ujian')->assertDontSee('Yang perlu diperbaiki');
         $this->get(route('portal.home'))->assertOk()->assertViewHas('jumlahBankSoalValid', 1);
+
+        $this->createBank('BANK-BELUM-SIAP', $this->guru);
+        $this->createBank('BANK-GURU-LAIN', $this->guruLain);
+        $this->get(route('portal.question-banks.index', ['validitas' => 'belum-valid', 'cari' => 'BANK']))
+            ->assertOk()->assertSee('BANK-BELUM-SIAP')->assertDontSee('BANK-STATUS')->assertDontSee('BANK-GURU-LAIN');
+        $this->get(route('portal.question-banks.index', ['validitas' => 'valid']))
+            ->assertOk()->assertSee('BANK-STATUS')->assertDontSee('BANK-BELUM-SIAP');
+
+        $this->actingAs($this->admin)->get(route('portal.home'))
+            ->assertOk()->assertViewHas('jumlahBankSoalBelumValid', 2)->assertSee('BANK SOAL BELUM VALID');
     }
 
     public function test_admin_can_create_and_search_bank_soal_with_targets_and_composition(): void

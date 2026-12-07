@@ -6,7 +6,9 @@ use App\Models\BankSoal;
 use App\Models\ButirSoal;
 use App\Models\JadwalUjian;
 use App\Models\UjianPeserta;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
 use Illuminate\Validation\ValidationException;
 
 class UjianSiswaService
@@ -29,6 +31,16 @@ class UjianSiswaService
         );
 
         return $this->orderedForAttempt($selected, $participantId, $schedule->acak_soal)->values();
+    }
+
+    public function banksWithReadiness(Builder $banks, bool $ready): LazyCollection
+    {
+        return (clone $banks)
+            ->select(['id', 'status_aktif', 'komposisi_json'])
+            ->with(['butirSoal' => fn ($query) => $query->where('is_draft', false)
+                ->select(['id', 'bank_soal_id', 'tipe_soal', 'media_json'])])
+            ->lazyById(100)
+            ->filter(fn (BankSoal $bank) => ($bank->status_aktif && $this->bankIsReady($bank)) === $ready);
     }
 
     public function bankIsReady(BankSoal $bank): bool

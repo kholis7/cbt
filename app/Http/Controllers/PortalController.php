@@ -12,7 +12,6 @@ use App\Services\UjianSiswaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
@@ -48,13 +47,14 @@ class PortalController extends Controller
         }
 
         $bankSoalTersedia = Schema::hasTable('bank_soal');
-        $nilaiTersedia = Schema::hasTable('ujian_peserta');
 
         return view('portal.index', [
             'pengguna' => $pengguna,
             'jumlahSiswa' => Pengguna::query()->where('peran', 'siswa')->count(),
-            'jumlahBankSoal' => $bankSoalTersedia ? DB::table('bank_soal')->count() : null,
-            'jumlahNilai' => $nilaiTersedia ? DB::table('ujian_peserta')->whereNotNull('nilai_akhir')->count() : null,
+            'jumlahBankSoal' => $bankSoalTersedia ? BankSoal::query()->count() : null,
+            'jumlahBankSoalBelumValid' => $bankSoalTersedia
+                ? $examService->banksWithReadiness(BankSoal::query(), false)->count()
+                : null,
             'jumlahMataPelajaran' => MataPelajaran::query()->count(),
             'pengumuman' => Pengumuman::query()->with('penulis')->latest()->limit(8)->get(),
             'logAktivitas' => LogAktivitas::query()->latest()->orderByDesc('id')->limit(10)->get(),

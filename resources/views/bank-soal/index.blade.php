@@ -39,6 +39,12 @@
             <label for="cari" class="sr-only">Cari bank soal</label>
             <input id="cari" name="cari" type="search" value="{{ $cari }}" placeholder="Cari kode, mata pelajaran, guru, jurusan, atau kelas"
                 class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20">
+            <label for="validitas" class="sr-only">Validitas bank soal</label>
+            <select id="validitas" name="validitas" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <option value="">Semua validitas</option>
+                <option value="valid" @selected($validitas === 'valid')>Valid</option>
+                <option value="belum-valid" @selected($validitas === 'belum-valid')>Belum Valid</option>
+            </select>
             <label for="per_halaman" class="sr-only">Jumlah data per halaman</label>
             <select id="per_halaman" name="per_halaman" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
                 @foreach ([10, 25, 50, 100] as $jumlah)

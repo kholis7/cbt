@@ -46,17 +46,14 @@ class BankSoalController extends Controller
     {
         $filters = $request->validate([
             'cari' => ['nullable', 'string', 'max:100'],
+            'validitas' => ['nullable', Rule::in(['valid', 'belum-valid'])],
             'per_halaman' => ['nullable', Rule::in([10, 25, 50, 100])],
         ]);
         $cari = $filters['cari'] ?? null;
+        $validitas = $filters['validitas'] ?? null;
         $perHalaman = (int) ($filters['per_halaman'] ?? 10);
 
-        $banks = $this->queryForUser($request->user())
-            ->with([
-                'mataPelajaran', 'guru', 'kejuruan', 'kelas',
-                'butirSoal' => fn ($query) => $query->where('is_draft', false)->select(['id', 'bank_soal_id', 'tipe_soal', 'media_json']),
-            ])
-            ->withCount(['butirSoal', 'filePendukung', 'jadwalUjian'])
+        $query = $this->queryForUser($request->user())
             ->when($cari, function (Builder $query, string $cari) {
                 $query->where(function (Builder $query) use ($cari) {
                     $query->where('kode_bank', 'like', "%{$cari}%")
@@ -65,8 +62,20 @@ class BankSoalController extends Controller
                         ->orWhereHas('kejuruan', fn (Builder $kejuruan) => $kejuruan->where('nama', 'like', "%{$cari}%"))
                         ->orWhereHas('kelas', fn (Builder $kelas) => $kelas->where('nama', 'like', "%{$cari}%"));
                 });
-            })
+            });
+        if ($validitas !== null) {
+            $matchingIds = $examService->banksWithReadiness($query, $validitas === 'valid')->pluck('id')->all();
+            $query->whereIntegerInRaw('id', $matchingIds);
+        }
+
+        $banks = $query
+            ->with([
+                'mataPelajaran', 'guru', 'kejuruan', 'kelas',
+                'butirSoal' => fn ($query) => $query->where('is_draft', false)->select(['id', 'bank_soal_id', 'tipe_soal', 'media_json']),
+            ])
+            ->withCount(['butirSoal', 'filePendukung', 'jadwalUjian'])
             ->orderByDesc('updated_at')
+            ->orderByDesc('id')
             ->paginate($perHalaman)
             ->withQueryString();
 
@@ -74,6 +83,7 @@ class BankSoalController extends Controller
             'banks' => $banks,
             'readiness' => $banks->getCollection()->mapWithKeys(fn (BankSoal $bank) => [$bank->id => $examService->bankReadinessIssues($bank)]),
             'cari' => $cari,
+            'validitas' => $validitas,
             'perHalaman' => $perHalaman,
             'guruOptions' => $request->user()->peran === 'admin'
                 ? Pengguna::query()->where('peran', 'guru')->where('status_aktif', 'Aktif')->orderBy('nama')->get(['id', 'nama'])

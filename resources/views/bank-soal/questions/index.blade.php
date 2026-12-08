@@ -8,6 +8,10 @@
         .question-sheet-logo { width: 76px; height: 76px; flex-shrink: 0; }
         .question-metadata > div { display: contents; }
         .question-metadata dd { display: flex; gap: .4rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+        .question-import-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+        @media (min-width: 768px) {
+            .question-import-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
         .question-print-only { display: none; }
         .question-print-frame { position: fixed; top: 0; left: -1200px; width: 1000px; height: 800px; border: 0; }
         @media print {
@@ -123,25 +127,46 @@
                 <a href="{{ route('portal.ai-generator.index', ['bank' => $bank->id]) }}" class="rounded-lg border border-blue-200 px-4 py-2.5 text-sm font-semibold text-blue-700 hover:bg-blue-50">Buat Soal (AI)</a>
             </div>
         </div>
-        <div class="flex flex-col gap-4">
-            <div>
-                <h4 class="font-bold">Impor dari Excel 2010</h4>
-                <p class="mt-1 text-xs text-slate-500">Isi sheet yang diperlukan. Maksimal 500 soal. Pakai No Soal yang sama untuk memperbarui soal pada tipe yang sama. Kunci PG berupa huruf A–E, dan kunci PG Kompleks dipisah dengan |.</p>
-                <a href="{{ route('portal.question-banks.questions.template', $bank->id) }}" class="mt-2 inline-flex font-semibold text-blue-700 hover:underline">Unduh Template Soal</a>
-            </div>
-            <form action="{{ route('portal.question-banks.questions.import', $bank->id) }}" method="POST" enctype="multipart/form-data" class="flex flex-wrap items-end gap-3">
-                @csrf
+        <div class="question-import-grid">
+            <section aria-labelledby="import-excel-title" class="min-w-0 rounded-xl border border-slate-200 p-4">
                 <div>
-                    <label for="file_soal" class="mb-1 block text-xs font-semibold">File Excel/CSV</label>
-                    <input id="file_soal" name="file" type="file" accept=".xlsx,.csv" required class="max-w-full rounded-lg border border-slate-300 p-2 text-xs">
+                    <h4 id="import-excel-title" class="font-bold">Impor dari Excel 2010</h4>
+                    <p class="mt-1 text-xs text-slate-500">Isi sheet yang diperlukan. Maksimal 500 soal. Pakai No Soal yang sama untuk memperbarui soal pada tipe yang sama. Kunci PG berupa huruf A–E, dan kunci PG Kompleks dipisah dengan |.</p>
+                    <a href="{{ route('portal.question-banks.questions.template', $bank->id) }}" class="mt-2 inline-flex font-semibold text-blue-700 hover:underline">Unduh Template Soal</a>
                 </div>
-                <div>
-                    <label for="media_zip" class="mb-1 block text-xs font-semibold">ZIP Media (opsional)</label>
-                    <input id="media_zip" name="media_zip" type="file" accept=".zip" aria-describedby="media-zip-help" class="max-w-full rounded-lg border border-slate-300 p-2 text-xs">
+                <form action="{{ route('portal.question-banks.questions.import', $bank->id) }}" method="POST" enctype="multipart/form-data" class="mt-3 space-y-3">
+                    @csrf
+                    <div>
+                        <label for="file_soal" class="mb-1 block text-xs font-semibold">File Excel/CSV</label>
+                        <input id="file_soal" name="file" type="file" accept=".xlsx,.csv" required class="block w-full rounded-lg border border-slate-300 p-2 text-xs">
+                    </div>
+                    <div>
+                        <label for="media_zip" class="mb-1 block text-xs font-semibold">ZIP Media (opsional)</label>
+                        <input id="media_zip" name="media_zip" type="file" accept=".zip" aria-describedby="media-zip-help" class="block w-full rounded-lg border border-slate-300 p-2 text-xs">
+                    </div>
+                    <button type="submit" class="shrink-0 whitespace-nowrap rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">Impor Soal</button>
+                    <p id="media-zip-help" class="w-full text-xs text-slate-500">Isi hanya nama file dan ekstensi di Excel. Masukkan media di root ZIP atau folder media/. Maksimal 20 MB per file dan 50 MB total setelah dibaca.</p>
+                </form>
+            </section>
+            <section aria-labelledby="import-word-title" class="min-w-0 rounded-xl border border-slate-200 p-4">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h4 id="import-word-title" class="font-bold">Impor Pilihan Ganda dari Word</h4>
+                    <span class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">Tahap Uji Coba</span>
                 </div>
-                <button type="submit" class="shrink-0 whitespace-nowrap rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">Impor Soal</button>
-                <p id="media-zip-help" class="w-full text-xs text-slate-500">Isi hanya nama file dan ekstensi di Excel. Masukkan media di root ZIP atau folder media/. Maksimal 20 MB per file dan 50 MB total setelah dibaca.</p>
-            </form>
+                <p class="mt-1 text-xs text-slate-500">Gunakan template sesuai jumlah opsi bank. Sisipkan rumus dengan Equation dan gambar PNG/JPEG secara sebaris. Periksa pratinjau sebelum menambahkan soal.</p>
+                <a href="{{ route('portal.question-banks.questions.word.template', $bank->id) }}" class="mt-2 inline-flex text-sm font-semibold text-blue-700 hover:underline">Unduh Template Word</a>
+                @error('word_file')
+                    <p role="alert" class="mt-2 text-sm text-red-700">{{ $message }}</p>
+                @enderror
+                <form action="{{ route('portal.question-banks.questions.word.preview', $bank->id) }}" method="POST" enctype="multipart/form-data" class="mt-3 space-y-3">
+                    @csrf
+                    <div>
+                        <label for="word_file" class="mb-1 block text-xs font-semibold">File Word (.docx)</label>
+                        <input id="word_file" name="word_file" type="file" accept=".docx" required class="block w-full rounded-lg border border-slate-300 p-2 text-xs">
+                    </div>
+                    <button class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Pratinjau Word</button>
+                </form>
+            </section>
         </div>
     </section>
     @endif
@@ -164,7 +189,11 @@
                         @if ($question->is_draft)
                             <span class="shrink-0 font-semibold text-amber-800">Draf</span>
                         @endif
-                        <div class="prose prose-sm min-w-0 max-w-none text-slate-800" dir="auto">{!! $question->pertanyaan_html !!}</div>
+                        <div class="prose prose-sm min-w-0 max-w-none text-slate-800" dir="auto">@if (! empty($options['word_question']))
+                                <x-word-question-content :parts="$options['word_question']" :bank-id="$bank->id" />
+                            @else
+                                {!! $question->pertanyaan_html !!}
+                            @endif</div>
                     </div>
                     @unless ($printMode)
                     <div class="question-no-print flex items-center gap-3">
@@ -195,7 +224,9 @@
                             <div class="flex items-start gap-2 text-sm text-slate-700">
                                 <span class="font-mono font-bold">{{ chr(65 + $index) }}.</span>
                                 <div class="min-w-0 flex-1 space-y-1">
-                                    @if (($option['teks'] ?? '') !== '')
+                                    @if (! empty($option['word_content']))
+                                        <x-word-question-content :parts="$option['word_content']" :bank-id="$bank->id" />
+                                    @elseif (($option['teks'] ?? '') !== '')
                                         <span class="block">{{ $option['teks'] }}</span>
                                     @endif
                                     @if (! empty($option['gambar_path']))

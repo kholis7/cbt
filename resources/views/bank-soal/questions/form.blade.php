@@ -137,6 +137,9 @@
                     </label>
                 </div>
             @endif
+            @if (! empty($storedOptions['word_question']))
+                <p class="mt-2 text-xs text-slate-500">Penanda [Rumus] dan [Gambar] mewakili isi dari Word. Saat teks pada soal atau opsi diubah, isi Word di bagian itu diganti dengan teks baru.</p>
+            @endif
             <p class="mt-2 text-xs text-slate-500">Gunakan tombol Kode untuk sintaks. Tempelan masuk sebagai teks biasa; HTML berbahaya dibersihkan di server. Format gambar: JPG, PNG, WebP, atau GIF; maksimal 2 MB.</p>
         </section>
 

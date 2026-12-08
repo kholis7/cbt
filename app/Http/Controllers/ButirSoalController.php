@@ -11,13 +11,16 @@ use App\Models\JenisUjian;
 use App\Models\LogAktivitas;
 use App\Models\Pengguna;
 use App\Models\UjianPeserta;
+use App\Services\BankSoalMedia;
 use App\Services\ButirSoalImportService;
+use App\Services\WordQuestionImport;
 use DOMDocument;
 use DOMNode;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -113,6 +116,123 @@ class ButirSoalController extends Controller
         return redirect()
             ->route('portal.question-banks.questions.index', $bank->id)
             ->with('status', "Impor selesai: {$counts['baru']} soal baru, {$counts['diperbarui']} diperbarui, {$counts['dilewati']} dilewati, {$counts['media']} media baru.");
+    }
+
+    public function wordTemplate(Request $request, int $bankSoal)
+    {
+        $bank = $this->bankForUser($request->user(), $bankSoal)->firstOrFail();
+        $document = new \PhpOffice\PhpWord\PhpWord;
+        $document->addNumberingStyle('nomor-soal', [
+            'type' => 'singleLevel',
+            'levels' => [['format' => 'decimal', 'text' => '%1', 'start' => 1, 'left' => 360, 'hanging' => 0]],
+        ]);
+        $page = $document->addSection();
+        $page->addText('Template Impor Soal Pilihan Ganda', ['bold' => true, 'size' => 15]);
+        $page->addText('Salin seluruh tabel untuk soal berikutnya. Nomor memakai daftar otomatis Word. Pertahankan label di kolom kiri.');
+        $page->addText('Tulis teks atau gunakan Insert > Equation. Sisipkan PNG/JPEG dengan posisi Sejajar dengan Teks. Potong gambar sebelum dimasukkan ke Word.');
+        $page->addText('Isi setiap opsi dan masukkan satu huruf pada baris Kunci. Unggah kembali sebagai .docx.');
+        $table = $page->addTable(['borderSize' => 4, 'cellMargin' => 100]);
+        $table->addRow();
+        $table->addCell(1900)->addText('Nomor Soal', ['bold' => true]);
+        $table->addCell(6900)->addListItem("\u{00A0}", 0, null, 'nomor-soal');
+        foreach (WordQuestionImport::fields($bank->opsi_pg) as $label) {
+            $table->addRow();
+            $table->addCell(1900)->addText($label, ['bold' => true]);
+            $table->addCell(6900)->addText('');
+        }
+
+        return response()->streamDownload(
+            fn () => \PhpOffice\PhpWord\IOFactory::createWriter($document, 'Word2007')->save('php://output'),
+            'template-soal-pg.docx',
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+        );
+    }
+
+    public function wordPreview(Request $request, int $bankSoal, WordQuestionImport $importer): View
+    {
+        $bank = $this->bankForUser($request->user(), $bankSoal)->firstOrFail();
+        $validated = $request->validate([
+            'word_file' => ['required', 'file', 'extensions:docx', 'mimes:docx', 'max:10240'],
+        ]);
+        $preview = $importer->read($validated['word_file'], $bank->opsi_pg);
+        $token = null;
+        if ($preview['errors'] === [] && $preview['questions'] !== []) {
+            $token = \Illuminate\Support\Str::random(48);
+            $preview['option_count'] = $bank->opsi_pg;
+            if (! Cache::store('file')->put($this->wordPreviewKey($request, $bank, $token), $preview, now()->addMinutes(30))) {
+                throw new RuntimeException('Pratinjau Word tidak dapat disimpan.');
+            }
+        }
+
+        return view('bank-soal.questions.word-preview', compact('bank', 'preview', 'token'));
+    }
+
+    public function wordConfirm(Request $request, int $bankSoal): RedirectResponse
+    {
+        $bank = $this->bankForUser($request->user(), $bankSoal)->firstOrFail();
+        $validated = $request->validate(['token' => ['required', 'string', 'size:48', 'alpha_num:ascii']]);
+        $key = $this->wordPreviewKey($request, $bank, $validated['token']);
+        $cache = Cache::store('file');
+
+        $count = $cache->lock($key.':lock', 120)->block(5, function () use ($cache, $key, $bank, $request) {
+            $preview = $cache->get($key);
+            if (! $preview) {
+                return null;
+            }
+
+            $stored = [];
+            try {
+                DB::transaction(function () use ($bank, $preview, $request, &$stored) {
+                    $lockedBank = $this->bankForUser($request->user(), $bank->id)->lockForUpdate()->firstOrFail();
+                    if ($lockedBank->opsi_pg !== $preview['option_count']) {
+                        throw ValidationException::withMessages(['word_file' => 'Jumlah opsi bank berubah. Unggah ulang dokumen sesuai template terbaru.']);
+                    }
+                    foreach ($preview['images'] as $name => $data) {
+                        BankSoalMedia::storeWordImage($bank->id, $name, $data, $stored);
+                    }
+                    foreach ($preview['questions'] as $row) {
+                        $question = $row['content'][0];
+                        $choices = array_slice($row['content'], 1);
+                        $lockedBank->butirSoal()->create([
+                            'tipe_soal' => 'PG',
+                            'pertanyaan_html' => e(WordQuestionImport::plainText($question)),
+                            'opsi_json' => [
+                                'word_question' => $question,
+                                'options' => array_map(fn ($choice) => [
+                                    'teks' => WordQuestionImport::plainText($choice),
+                                    'word_content' => $choice,
+                                ], $choices),
+                            ],
+                            'kunci_jawaban_json' => $row['key'],
+                            'bobot_poin' => 1,
+                            'is_draft' => false,
+                        ]);
+                    }
+                    LogAktivitas::query()->create([
+                        'aktor' => $request->user()->nama,
+                        'aksi' => 'Mengimpor soal pilihan ganda dari Word ke bank '.$bank->kode_bank,
+                        'tipe' => 'info',
+                    ]);
+                });
+            } catch (Throwable $exception) {
+                $this->deleteStoredImages($stored);
+                throw $exception;
+            }
+
+            $cache->forget($key);
+
+            return count($preview['questions']);
+        });
+
+        $destination = redirect()->route('portal.question-banks.questions.index', ['bankSoal' => $bank->id, 'tambah' => 1]);
+        return $count === null
+            ? $destination->withErrors(['word_file' => 'Pratinjau sudah digunakan atau kedaluwarsa. Unggah ulang dokumen.'])
+            : $destination->with('status', "{$count} soal pilihan ganda dari Word berhasil ditambahkan.");
+    }
+
+    private function wordPreviewKey(Request $request, BankSoal $bank, string $token): string
+    {
+        return "word-questions:{$request->user()->id}:{$bank->id}:{$token}";
     }
 
     public function store(Request $request, int $bankSoal): RedirectResponse
@@ -447,6 +567,10 @@ class ButirSoalController extends Controller
                     'teks' => trim((string) $text),
                     'gambar_path' => $optionImage,
                 ];
+                if ($data['tipe_soal'] === 'PG' && ! empty($existingOptions[$index]['word_content'])
+                    && $options[$index]['teks'] === $existingOptions[$index]['teks']) {
+                    $options[$index]['word_content'] = $existingOptions[$index]['word_content'];
+                }
             }
 
             $answerKey = $data['tipe_soal'] === 'PG'
@@ -482,9 +606,15 @@ class ButirSoalController extends Controller
             $oldImagePaths = array_merge($oldImagePaths, $this->replacedOptionImagePaths($question, $options, $bank->id));
         }
 
+        $questionHtml = $this->sanitizeRichText($data['pertanyaan_html']);
+        if ($data['tipe_soal'] === 'PG' && ! empty($question?->opsi_json['word_question'])
+            && trim(html_entity_decode(strip_tags($questionHtml))) === WordQuestionImport::plainText($question->opsi_json['word_question'])) {
+            $options['word_question'] = $question->opsi_json['word_question'];
+        }
+
         return [
             'tipe_soal' => $data['tipe_soal'],
-            'pertanyaan_html' => $this->sanitizeRichText($data['pertanyaan_html']),
+            'pertanyaan_html' => $questionHtml,
             'media_json' => $question?->media_json ? [
                 'soal' => $question->media_json['soal'] ?? [],
                 'opsi' => in_array($data['tipe_soal'], ['PG', 'PG_KOMPLEKS'], true)

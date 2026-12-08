@@ -6,13 +6,12 @@
     <style>
         #portal-sidebar, #portal-header, #portal-backdrop { display: none !important; }
         #portal-content { max-width: none; }
-        .exam-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+        .exam-toolbar { position: relative; display: grid; justify-items: center; text-align: center; }
+        .exam-toolbar-controls { display: flex; align-items: center; gap: .375rem; }
+        .exam-navigation-panel { position: absolute; z-index: 20; inset: calc(100% + .375rem) 0 auto; max-height: 55vh; overflow-y: auto; }
         #exam-question-content { -webkit-user-select: none; user-select: none; }
         #exam-question-content input[type="text"],
         #exam-question-content textarea { -webkit-user-select: text; user-select: text; }
-        @media (min-width: 1024px) {
-            .exam-workspace { grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); align-items: start; }
-        }
     </style>
 @endpush
 
@@ -45,24 +44,44 @@
         data-minimum-finish="{{ $minimalSelesaiEpoch }}"
         data-server-now="{{ now()->timestamp }}"
         data-focus-limit="{{ $focusLimitSeconds }}">
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="exam-toolbar mb-4 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div>
                 <p class="text-xs font-bold uppercase tracking-wider text-blue-700">{{ $attempt->jadwal->bankSoal->kode_bank }} · {{ $attempt->jadwal->bankSoal->mataPelajaran->nama_mapel }}</p>
                 <p id="save-status" role="status" class="mt-1 text-xs font-medium text-slate-500">Autosave aktif</p>
             </div>
-            <div class="flex flex-wrap items-center gap-3">
-                <button id="exam-fullscreen" type="button" hidden class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50">Layar Penuh</button>
-                <span class="text-xs font-semibold text-slate-500">Waktu tersisa</span>
-                <time id="exam-countdown" class="rounded-xl bg-slate-900 px-4 py-2 font-mono text-lg font-extrabold text-amber-300">--:--</time>
+            <div class="exam-toolbar-controls">
+                <button id="exam-fullscreen" type="button" hidden class="rounded-lg border border-slate-300 px-2 py-2 text-xs font-semibold hover:bg-slate-50 sm:text-sm">Layar Penuh</button>
+                <time id="exam-countdown" aria-label="Waktu tersisa" class="rounded-xl bg-slate-900 px-2 py-2 font-mono text-sm font-extrabold text-amber-300 sm:text-lg">--:--</time>
+                <details>
+                    <summary class="cursor-pointer rounded-lg border border-slate-300 px-2 py-2 text-xs font-bold text-slate-900 hover:bg-slate-50 sm:text-sm">Navigasi Soal</summary>
+                    <div class="exam-navigation-panel space-y-4 text-left rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div class="grid grid-cols-5 gap-2 sm:grid-cols-10">
+                            @foreach ($questionsForView as $index => $item)
+                                @php
+                                    $itemAnswer = $answersForView[$item['id']]['jawaban'] ?? null;
+                                    $hasAnswer = $itemAnswer !== null && $itemAnswer !== '' && $itemAnswer !== [];
+                                    $flagged = (bool) ($answersForView[$item['id']]['is_ragu'] ?? false);
+                                @endphp
+                                <a href="{{ route('portal.student-exams.show', $attempt).'?soal='.($index + 1) }}" data-navigate-question @if ($index === $currentIndex) aria-current="step" @endif
+                                    class="flex h-10 items-center justify-center rounded-lg border font-mono text-xs font-bold {{ $index === $currentIndex ? 'border-blue-700 bg-blue-600 text-white ring-2 ring-blue-200' : ($flagged ? 'border-amber-400 bg-amber-100 text-amber-900' : ($hasAnswer ? 'border-emerald-700 bg-emerald-600 text-white' : 'border-slate-200 bg-slate-100 text-slate-700')) }}">
+                                    {{ $index + 1 }}
+                                </a>
+                            @endforeach
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-600">
+                            <span><i class="mr-1 inline-block h-3 w-3 rounded bg-emerald-600"></i>Terjawab</span>
+                            <span><i class="mr-1 inline-block h-3 w-3 rounded bg-amber-400"></i>Ragu</span>
+                            <span><i class="mr-1 inline-block h-3 w-3 rounded bg-slate-200"></i>Kosong</span>
+                        </div>
+                        <button id="submit-exam-side" type="button" class="w-full rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800">Selesai &amp; Kumpulkan</button>
+                    </div>
+                </details>
             </div>
         </div>
 
-        <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
-            Gunakan tombol Layar Penuh jika tersedia. Jika tab ujian disembunyikan selama {{ $focusLimitSeconds }} detik, sesi akan terkunci dan harus dibuka oleh Proktor.
-        </div>
         <p id="exam-submit-feedback" role="alert" tabindex="-1" hidden class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800"></p>
 
-        <div class="exam-workspace">
+        <div class="min-w-0">
             <section class="flex min-h-110 min-w-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
                 <div id="exam-question-content">
                     <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
@@ -70,10 +89,13 @@
                             <span class="rounded-lg bg-slate-900 px-2.5 py-1 font-mono text-xs font-bold text-white">Soal {{ $currentIndex + 1 }} / {{ $questions->count() }}</span>
                             <span class="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{{ str_replace('_', ' ', $question->tipe_soal) }}</span>
                         </div>
-                        <span class="font-mono text-xs font-semibold text-slate-500">Bobot {{ $question->bobot_poin }} poin</span>
                     </div>
 
-                    <div class="mb-4 text-base font-medium leading-relaxed text-slate-900">{!! $question->pertanyaan_html !!}</div>
+                    <div class="mb-4 text-base font-medium leading-relaxed text-slate-900">@if (! empty($question->opsi_json['word_question']))
+                            <x-word-question-content :parts="$question->opsi_json['word_question']" :bank-id="$question->bank_soal_id" />
+                        @else
+                            {!! $question->pertanyaan_html !!}
+                        @endif</div>
                     @foreach ($questionData['media'] as $media)
                         <div class="mb-3"><x-question-media :media="$media" /></div>
                     @endforeach
@@ -91,7 +113,11 @@
                                 <label class="flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition hover:bg-slate-50 {{ $selected ? 'border-blue-600 bg-blue-50/60' : 'border-slate-200' }}">
                                     <input type="radio" name="jawaban" value="{{ $option['index'] }}" @checked($selected) class="mt-0.5 text-blue-600">
                                     <span class="flex-1 space-y-2 text-sm text-slate-800">
-                                        <span class="block">{{ $option['teks'] !== '' ? $option['teks'] : 'Opsi '.chr(65 + $option['index']) }}</span>
+                                        @if ($option['word_content'])
+                                            <x-word-question-content :parts="$option['word_content']" :bank-id="$question->bank_soal_id" />
+                                        @else
+                                            <span class="block">{{ $option['teks'] !== '' ? $option['teks'] : 'Opsi '.chr(65 + $option['index']) }}</span>
+                                        @endif
                                         @if ($option['gambar_url'])
                                             <img src="{{ $option['gambar_url'] }}" alt="Gambar opsi" class="max-h-36 rounded-lg border border-slate-200 object-contain">
                                         @endif
@@ -161,32 +187,9 @@
                             <button id="submit-exam" type="button" class="rounded-xl bg-emerald-600 px-1 py-2.5 font-bold text-white hover:bg-emerald-700">Selesai &amp; Kumpulkan</button>
                         @endif
                     </div>
-                    <p class="text-xs text-slate-500">Autosave berjalan berkala. Tunggu status tersimpan sebelum menutup halaman.</p>
+                    <p class="text-xs text-slate-500">Jawaban disimpan otomatis saat berubah. Tunggu status tersimpan sebelum menutup halaman.</p>
                 </div>
             </section>
-
-            <aside class="h-fit space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h2 class="text-sm font-bold text-slate-900">Navigasi Nomor Soal</h2>
-                <div class="grid grid-cols-5 gap-2">
-                    @foreach ($questionsForView as $index => $item)
-                        @php
-                            $itemAnswer = $answersForView[$item['id']]['jawaban'] ?? null;
-                            $hasAnswer = $itemAnswer !== null && $itemAnswer !== '' && $itemAnswer !== [];
-                            $flagged = (bool) ($answersForView[$item['id']]['is_ragu'] ?? false);
-                        @endphp
-                        <a href="{{ route('portal.student-exams.show', $attempt).'?soal='.($index + 1) }}" data-navigate-question
-                            class="flex h-10 items-center justify-center rounded-lg border font-mono text-xs font-bold {{ $index === $currentIndex ? 'border-blue-700 bg-blue-600 text-white ring-2 ring-blue-200' : ($flagged ? 'border-amber-400 bg-amber-100 text-amber-900' : ($hasAnswer ? 'border-emerald-700 bg-emerald-600 text-white' : 'border-slate-200 bg-slate-100 text-slate-700')) }}">
-                            {{ $index + 1 }}
-                        </a>
-                    @endforeach
-                </div>
-                <div class="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-600">
-                    <span><i class="mr-1 inline-block h-3 w-3 rounded bg-emerald-600"></i>Terjawab</span>
-                    <span><i class="mr-1 inline-block h-3 w-3 rounded bg-amber-400"></i>Ragu</span>
-                    <span><i class="mr-1 inline-block h-3 w-3 rounded bg-slate-200"></i>Kosong</span>
-                </div>
-                <button id="submit-exam-side" type="button" class="w-full rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800">Selesai &amp; Kumpulkan</button>
-            </aside>
         </div>
     </div>
 

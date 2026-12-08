@@ -56,6 +56,23 @@ class BankSoalMedia
         ];
     }
 
+    public static function storeWordImage(int $bank, string $name, string $data, array &$stored): void
+    {
+        $path = self::path($bank, $name);
+        $disk = Storage::disk('public');
+        if ($disk->exists($path)) {
+            if ($disk->checksum($path, ['checksum_algo' => 'sha256']) !== hash('sha256', $data)) {
+                throw new RuntimeException('Isi gambar berbeda dari gambar yang sudah tersimpan.');
+            }
+
+            return;
+        }
+        $stored[] = $path;
+        if (! $disk->put($path, $data)) {
+            throw new RuntimeException('Gambar dari Word tidak dapat disimpan.');
+        }
+    }
+
     public function upload(BankSoal $bank, UploadedFile $file, array &$stored): int
     {
         $zip = new ZipArchive;

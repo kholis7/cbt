@@ -30,9 +30,6 @@
                 <h1 class="text-xl font-extrabold">Ruang Ujian</h1>
                 <p class="mt-1 text-sm text-slate-300">Jadwal ujian hari ini ({{ \Illuminate\Support\Carbon::parse($today)->format('d/m/Y') }}) dan ujian yang sudah diselesaikan.</p>
             </div>
-            <p class="max-w-md rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-xs leading-relaxed text-slate-300">
-                Token tidak ditampilkan di halaman ini. Minta Global Token kepada Pengawas Ruang saat akan memulai ujian.
-            </p>
         </div>
     </section>
 

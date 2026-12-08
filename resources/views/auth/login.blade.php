@@ -10,6 +10,11 @@
     <title>Masuk | {{ $namaSekolah }}</title>
     @include('layouts.school-favicon')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <style>
+        @media (width < 48rem) {
+            .login-feature-list { display: none; }
+        }
+    </style>
 </head>
 <body class="min-h-screen bg-slate-100 text-slate-900">
     <main class="flex min-h-screen items-center justify-center p-4">
@@ -28,7 +33,7 @@
                         Portal terpadu untuk Proktor, Guru Mata Pelajaran, dan Siswa.
                     </p>
                 </div>
-                <div class="mt-8 space-y-2.5 border-t border-slate-800 pt-6 text-xs text-slate-300">
+                <div class="login-feature-list mt-8 space-y-2.5 border-t border-slate-800 pt-6 text-xs text-slate-300">
                     <p><span class="mr-2 text-amber-400">●</span> Token ujian dan terjadwal</p>
                     <p><span class="mr-2 text-emerald-400">●</span> Autosave dan perlindungan fokus</p>
                     <p><span class="mr-2 text-blue-400">●</span> Enam tipe soal dan generator AI</p>
@@ -38,7 +43,6 @@
             <section class="flex flex-col justify-center p-7 sm:p-9 md:col-span-3">
                 <div class="mb-6 text-center uppercase">
                     <h2 class="text-xl font-bold">Masuk ke Portal CBT</h2>
-                    <p class="mt-1 text-sm text-slate-500">Masukkan username dan kata sandi akun Anda.</p>
                 </div>
 
                 @if ($errors->has('username'))

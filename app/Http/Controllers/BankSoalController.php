@@ -71,7 +71,7 @@ class BankSoalController extends Controller
         $banks = $query
             ->with([
                 'mataPelajaran', 'guru', 'kejuruan', 'kelas',
-                'butirSoal' => fn ($query) => $query->where('is_draft', false)->select(['id', 'bank_soal_id', 'tipe_soal', 'media_json']),
+                'butirSoal' => fn ($query) => $query->where('is_draft', false)->select(['id', 'bank_soal_id', 'tipe_soal', 'media_json', 'opsi_json']),
             ])
             ->withCount(['butirSoal', 'filePendukung', 'jadwalUjian'])
             ->orderByDesc('updated_at')

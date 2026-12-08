@@ -38,7 +38,7 @@ class UjianSiswaService
         return (clone $banks)
             ->select(['id', 'status_aktif', 'komposisi_json'])
             ->with(['butirSoal' => fn ($query) => $query->where('is_draft', false)
-                ->select(['id', 'bank_soal_id', 'tipe_soal', 'media_json'])])
+                ->select(['id', 'bank_soal_id', 'tipe_soal', 'media_json', 'opsi_json'])])
             ->lazyById(100)
             ->filter(fn (BankSoal $bank) => ($bank->status_aktif && $this->bankIsReady($bank)) === $ready);
     }
@@ -112,7 +112,14 @@ class UjianSiswaService
             $question->media_json['soal'] ?? [],
             $question->media_json['opsi'] ?? [],
         ))->unique();
-        foreach ($mediaNames as $name) {
+        $wordImageNames = $selected->flatMap(function (ButirSoal $question) {
+            $options = $question->opsi_json ?? [];
+            $parts = collect($options['options'] ?? [])->pluck('word_content')->filter()
+                ->prepend($options['word_question'] ?? [])->collapse();
+
+            return $parts->where(0, 'image')->pluck(1);
+        });
+        foreach ($mediaNames->concat($wordImageNames)->unique() as $name) {
             if (! (BankSoalMedia::resolve($bank->id, $name)['url'] ?? null)) {
                 $issues[] = $participantId === null
                     ? "Media {$name} belum tersedia. Unggah ZIP media dengan nama berkas yang sama melalui Tambah Soal."
@@ -160,6 +167,7 @@ class UjianSiswaService
             return [
                 'index' => $index,
                 'teks' => $option['teks'] ?? '',
+                'word_content' => $option['word_content'] ?? [],
                 'gambar_url' => $this->publicUrl($option['gambar_path'] ?? null),
                 'media' => BankSoalMedia::resolve($question->bank_soal_id, $question->media_json['opsi'][$index] ?? null),
             ];

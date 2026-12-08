@@ -59,6 +59,9 @@ Route::middleware(['auth', 'peran:admin,guru'])
             ->controller(ButirSoalController::class)
             ->group(function () {
                 Route::get('/', 'index')->name('index');
+                Route::get('/word/template', 'wordTemplate')->name('word.template');
+                Route::post('/word/preview', 'wordPreview')->name('word.preview');
+                Route::post('/word/confirm', 'wordConfirm')->name('word.confirm');
                 Route::get('/template', 'template')->name('template');
                 Route::post('/import', 'import')->name('import');
                 Route::get('/create', 'create')->name('create');

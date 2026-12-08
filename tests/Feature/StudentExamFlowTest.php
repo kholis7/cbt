@@ -162,6 +162,9 @@ class StudentExamFlowTest extends TestCase
         $this->assertSame($this->bank->komposisi_json, $attempt->komposisi_nilai_json);
         $response = $this->get(route('portal.student-exams.show', $attempt))->assertOk()
             ->assertSee('Autosave aktif')
+            ->assertSeeInOrder(['id="exam-fullscreen"', 'id="exam-countdown"', 'Navigasi Soal', 'id="exam-question-content"'], false)
+            ->assertDontSee('Gunakan tombol Layar Penuh jika tersedia')
+            ->assertDontSee('Bobot')
             ->assertSee('id="exam-fullscreen"', false)
             ->assertSee('Soal 1 / 6')
             ->assertSee('Pertanyaan')

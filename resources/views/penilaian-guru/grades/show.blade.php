@@ -46,7 +46,11 @@
                         <span class="rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-800">✕ Salah</span>
                     @endif
                 </div>
-                <div class="prose prose-sm max-w-none text-slate-800">{!! $question->pertanyaan_html !!}</div>
+                <div class="prose prose-sm max-w-none text-slate-800">@if (! empty($question->opsi_json['word_question']))
+                        <x-word-question-content :parts="$question->opsi_json['word_question']" :bank-id="$question->bank_soal_id" />
+                    @else
+                        {!! $question->pertanyaan_html !!}
+                    @endif</div>
                 <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                     <div class="rounded-lg bg-slate-50 p-3">
                         <dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Jawaban peserta</dt>

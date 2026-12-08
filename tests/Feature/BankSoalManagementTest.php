@@ -84,6 +84,87 @@ class BankSoalManagementTest extends TestCase
             ->assertOk()->assertViewHas('jumlahBankSoalBelumValid', 2)->assertSee('BANK SOAL BELUM VALID');
     }
 
+    public function test_word_import_previews_and_saves_numbered_questions_with_mixed_content(): void
+    {
+        Storage::fake('public');
+        $bank = $this->createBank('BANK-WORD', $this->guru);
+        $this->actingAs($this->guru);
+        $template = $this->get(route('portal.question-banks.questions.word.template', $bank->id))
+            ->assertOk()->streamedContent();
+
+        $file = tempnam(sys_get_temp_dir(), 'cbt-word-');
+        try {
+            file_put_contents($file, $template);
+            $zip = new \ZipArchive;
+            $this->assertTrue($zip->open($file));
+            $xml = $zip->getFromName('word/document.xml');
+            $this->assertStringContainsString('<w:numPr>', $xml);
+            preg_match('~<w:tbl>.*?</w:tbl>~s', $xml, $tableMatch);
+            $rows = [];
+            preg_match_all('~<w:tr>.*?</w:tr>~s', $tableMatch[0], $rows);
+            $matrix = '<m:d><m:e><m:m><m:mr><m:e><m:r><m:t>2</m:t></m:r></m:e></m:mr></m:m></m:e></m:d>';
+            $power = '<m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup>';
+            $fraction = '<m:f><m:num>'.$power.'</m:num><m:den><m:rad><m:deg/><m:e><m:r><m:t>4</m:t></m:r></m:e></m:rad></m:den></m:f>';
+            $image = '<w:r><w:drawing><wp:inline><a:blip xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" r:embed="rIdWordImage"/></wp:inline></w:drawing></w:r>';
+            $contents = [
+                '<w:r><w:t>Hitung &amp; perhatikan</w:t></w:r><m:oMath>'.$fraction.'</m:oMath>'.$image.'<w:r><w:t>setelah gambar</w:t></w:r>',
+                '<m:oMath>'.$matrix.'</m:oMath>',
+                $image,
+                '<w:r><w:t>3</w:t></w:r>',
+                '<w:r><w:t>4</w:t></w:r>',
+                '<w:r><w:t>A</w:t></w:r>',
+            ];
+            foreach ($contents as $index => $content) {
+                $rows[0][$index + 1] = preg_replace('~</w:tc></w:tr>$~', '<w:p>'.$content.'</w:p></w:tc></w:tr>', $rows[0][$index + 1]);
+            }
+            $table = implode('', $rows[0]);
+            $xml = str_replace($tableMatch[0], '<w:tbl>'.$table.'</w:tbl><w:tbl>'.$table.'</w:tbl>', $xml);
+            $rels = $zip->getFromName('word/_rels/document.xml.rels');
+            $zip->addFromString('word/document.xml', $xml);
+            $zip->addFromString('word/_rels/document.xml.rels', str_replace('</Relationships>',
+                '<Relationship Id="rIdWordImage" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image.png"/></Relationships>', $rels));
+            $zip->addFromString('word/media/image.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6xkAAAAASUVORK5CYII='));
+            $zip->close();
+
+            $upload = new \Illuminate\Http\UploadedFile($file, 'soal.docx', null, null, true);
+            $preview = $this->post(route('portal.question-banks.questions.word.preview', $bank->id), ['word_file' => $upload])
+                ->assertOk();
+            $this->assertSame([], $preview->viewData('preview')['errors']);
+            $this->assertCount(2, $preview->viewData('preview')['questions']);
+            $preview->assertSeeInOrder(['Soal 1', 'Hitung &amp; perhatikan', '<mfrac>', '<msup>', '<msqrt>', 'data:image/png;base64,', 'setelah gambar', '<mtable>', 'Kunci A', 'Soal 2'], false);
+            $this->assertSame(0, $bank->butirSoal()->count());
+
+            $token = $preview->viewData('token');
+            $confirm = route('portal.question-banks.questions.word.confirm', $bank->id);
+            $this->post($confirm, ['token' => $token])->assertRedirect()->assertSessionHasNoErrors();
+            $this->post($confirm, ['token' => $token])->assertRedirect()->assertSessionHasErrors('word_file');
+
+            $this->assertSame(2, $bank->butirSoal()->count());
+            $question = $bank->butirSoal()->firstOrFail();
+            $this->assertSame(0, $question->kunci_jawaban_json);
+            $this->assertCount(1, Storage::disk('public')->allFiles("bank-soal/{$bank->id}/media"));
+            $this->get(route('portal.question-banks.questions.index', ['bankSoal' => $bank->id, 'cetak' => 1]))
+                ->assertOk()->assertSee('<mtable>', false)->assertSee('storage/bank-soal/', false);
+            $publicQuestion = app(\App\Services\UjianSiswaService::class)->publicQuestion(
+                $question, new \App\Models\JadwalUjian(['acak_opsi' => false]), 1,
+            );
+            $this->assertStringContainsString('<mtable>', collect($publicQuestion['opsi'][0]['word_content'])->where(0, 'math')->pluck(1)->implode(''));
+
+            $this->assertTrue($zip->open($file));
+            $croppedImage = str_replace('</wp:inline>',
+                '<a:srcRect xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" l="1000"/></wp:inline>', $image);
+            $zip->addFromString('word/document.xml', str_replace($image, $croppedImage, $xml));
+            $zip->close();
+            $this->post(route('portal.question-banks.questions.word.preview', $bank->id), ['word_file' => $upload])
+                ->assertOk()
+                ->assertSee('Potong gambar di luar Word')
+                ->assertViewHas('token', fn ($value) => $value === null);
+            $this->assertSame(2, $bank->butirSoal()->count());
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function test_admin_can_create_and_search_bank_soal_with_targets_and_composition(): void
     {
         $this->actingAs($this->admin);
